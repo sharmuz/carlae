@@ -1,14 +1,5 @@
 # Carlae TODO
 
-## Next
-
-- ~~`Parser::synchronize()` for syntax-error handling per Nystrom 6.3. Never execute a partial parse.~~
-- ~~Add 3 integration tests:~~
-  - ~~Test syntax errors returning correct diagnostic without panic.~~
-  - ~~Test return returns out of nested `if` or `while`.~~
-  - ~~Test `and` and `or` skip a failing right operand.~~
-- Start the bytecode VM! Can share script tests with the tree-walker.
-
 ## Deferred - not VM blockers
 
 - Make scanning linear and UTF-8-safe before benchmarking.
