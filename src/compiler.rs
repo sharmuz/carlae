@@ -56,23 +56,21 @@ impl Compiler {
 
     fn if_stmt(&self, chunk: &mut Chunk, clause: &IfClause) -> Result<(), CarlaeError> {
         self.expression(chunk, &clause.cond)?;
-        let jump_idx = self.jump(chunk, OpCode::JumpIfFalse(chunk.code.len() + 1))?;
+        let jumpif_idx = self.jump(chunk, OpCode::JumpIfFalse(chunk.code.len() + 3))?;
+        chunk.add_op(OpCode::Pop, *chunk.lines.last().unwrap_or(&0));
         for stmt in &clause.then {
             self.statement(chunk, stmt)?;
         }
 
+        let jump_idx = self.jump(chunk, OpCode::Jump(chunk.code.len() + 2))?;
+        chunk.add_op(OpCode::Pop, *chunk.lines.last().unwrap_or(&0));
+        chunk.code[jumpif_idx] = OpCode::JumpIfFalse(chunk.code.len() - 1);
         if let Some(else_stmts) = &clause.r#else {
-            chunk.code[jump_idx] = OpCode::JumpIfFalse(chunk.code.len() + 1);
-            let jump_idx = self.jump(chunk, OpCode::Jump(chunk.code.len() + 1))?;
             for stmt in else_stmts {
                 self.statement(chunk, stmt)?;
             }
-            chunk.code[jump_idx] = OpCode::Jump(chunk.code.len());
-        } else {
-            chunk.code[jump_idx] = OpCode::JumpIfFalse(chunk.code.len());
         }
-
-        chunk.add_op(OpCode::Pop, *chunk.lines.last().unwrap_or(&0));
+        chunk.code[jump_idx] = OpCode::Jump(chunk.code.len());
 
         Ok(())
     }
