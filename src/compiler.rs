@@ -131,6 +131,11 @@ impl Compiler {
                 operator,
                 right,
             } => self.binary(chunk, left, operator, right),
+            Expr::Logical {
+                left,
+                operator,
+                right,
+            } => self.logical(chunk, left, operator, right),
             Expr::Grouping(expr) => self.expression(chunk, expr),
             Expr::Variable(token) => self.variable(chunk, token),
             e => Err(CarlaeError::Compile(format!("Unknown expression {e}"))),
@@ -193,6 +198,30 @@ impl Compiler {
         };
 
         Ok(())
+    }
+
+    fn logical(
+        &self,
+        chunk: &mut Chunk,
+        left: &Expr,
+        operator: &Token,
+        right: &Expr,
+    ) -> Result<(), CarlaeError> {
+        self.expression(chunk, left)?;
+
+        match &operator.kind {
+            TokenKind::And => {
+                let jump_idx = self.jump(chunk, OpCode::JumpIfFalse(chunk.code.len() + 2))?;
+                chunk.add_op(OpCode::Pop, operator.line);
+                let res = self.expression(chunk, right);
+                chunk.code[jump_idx] = OpCode::JumpIfFalse(chunk.code.len());
+                res
+            }
+            op => Err(CarlaeError::Compile(format!(
+                "[Line {}]: Invalid logical operator {op:?}.",
+                operator.line
+            ))),
+        }
     }
 
     fn literal(
