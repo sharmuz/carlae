@@ -90,6 +90,7 @@ impl<'a> Vm<'a> {
                 OpCode::AssignGlobal(c) => self.assign_global(c)?,
                 OpCode::GetGlobal(c) => self.get_global(c)?,
                 OpCode::JumpIfFalse(i) => self.jump(i, false)?,
+                OpCode::JumpIfTrue(i) => self.jump(i, true)?,
                 OpCode::Jump(i) => self.ip = i,
                 OpCode::Pop => _ = self.stack.pop(),
                 OpCode::Return => return Ok(()),

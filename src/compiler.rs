@@ -78,7 +78,7 @@ impl Compiler {
     fn jump(&self, chunk: &mut Chunk, op: OpCode) -> Result<usize, CarlaeError> {
         let line = *chunk.lines.last().unwrap_or(&0);
         let op = match op {
-            OpCode::Jump(_) | OpCode::JumpIfFalse(_) => op,
+            OpCode::Jump(_) | OpCode::JumpIfFalse(_) | OpCode::JumpIfTrue(_) => op,
             _ => {
                 return Err(CarlaeError::Compile(format!(
                     "[Line {line}]: Expected valid Jump opcode to be used."
@@ -215,6 +215,13 @@ impl Compiler {
                 chunk.add_op(OpCode::Pop, operator.line);
                 let res = self.expression(chunk, right);
                 chunk.code[jump_idx] = OpCode::JumpIfFalse(chunk.code.len());
+                res
+            }
+            TokenKind::Or => {
+                let jump_idx = self.jump(chunk, OpCode::JumpIfTrue(chunk.code.len() + 2))?;
+                chunk.add_op(OpCode::Pop, operator.line);
+                let res = self.expression(chunk, right);
+                chunk.code[jump_idx] = OpCode::JumpIfTrue(chunk.code.len());
                 res
             }
             op => Err(CarlaeError::Compile(format!(

@@ -3,3 +3,5 @@ if (2 > 3) and x:
     print "banana"
 else:
     print "jam"
+if (x and (2 + 2 != 5)) or (33 < 1):
+    print "porridge"

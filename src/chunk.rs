@@ -70,6 +70,7 @@ pub enum OpCode {
     GetGlobal(usize),
     Jump(usize),
     JumpIfFalse(usize),
+    JumpIfTrue(usize),
 }
 
 impl fmt::Display for OpCode {
@@ -96,6 +97,7 @@ impl fmt::Display for OpCode {
             Self::GetGlobal(i) => write!(f, "OP_GET_GLOBAL    {i}"),
             Self::Jump(i) => write!(f, "OP_JUMP    {i}"),
             Self::JumpIfFalse(i) => write!(f, "OP_JUMP_IF_FALSE    {i}"),
+            Self::JumpIfTrue(i) => write!(f, "OP_JUMP_IF_TRUE    {i}"),
         }
     }
 }
