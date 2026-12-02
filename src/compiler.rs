@@ -3,7 +3,7 @@ use std::rc::Rc;
 use crate::chunk::{Chunk, OpCode};
 use crate::error::CarlaeError;
 use crate::expr::{Expr, LiteralValue};
-use crate::stmt::{self, Assignment, IfClause, PrintConfig, PrintMode, Stmt};
+use crate::stmt::{self, Assignment, IfClause, PrintConfig, PrintMode, Stmt, WhileClause};
 use crate::token::{Token, TokenKind};
 use crate::value::Value;
 
@@ -45,6 +45,7 @@ impl Compiler {
     fn statement(&self, chunk: &mut Chunk, stmt: &Stmt) -> Result<(), CarlaeError> {
         match stmt {
             Stmt::If(clause) => self.if_stmt(chunk, clause),
+            Stmt::While(clause) => self.while_stmt(chunk, clause),
             Stmt::Print(cfg) => self.print_stmt(chunk, cfg),
             Stmt::Expression(expr) => self.expression_stmt(chunk, expr),
             Stmt::Variable(Assignment { name, initializer }) => {
@@ -71,6 +72,22 @@ impl Compiler {
             }
         }
         chunk.code[jump_idx] = OpCode::Jump(chunk.code.len());
+
+        Ok(())
+    }
+
+    fn while_stmt(&self, chunk: &mut Chunk, clause: &WhileClause) -> Result<(), CarlaeError> {
+        let cond_idx = chunk.code.len();
+        self.expression(chunk, &clause.cond)?;
+        let jumpif_idx = self.jump(chunk, OpCode::JumpIfFalse(chunk.code.len() + 2))?;
+        chunk.add_op(OpCode::Pop, *chunk.lines.last().unwrap_or(&0));
+
+        for stmt in &clause.body {
+            self.statement(chunk, stmt)?;
+        }
+        chunk.add_op(OpCode::Jump(cond_idx), *chunk.lines.last().unwrap_or(&0));
+        chunk.code[jumpif_idx] = OpCode::JumpIfFalse(chunk.code.len());
+        chunk.add_op(OpCode::Pop, *chunk.lines.last().unwrap_or(&0));
 
         Ok(())
     }
