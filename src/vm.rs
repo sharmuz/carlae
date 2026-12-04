@@ -87,7 +87,7 @@ impl<'a> Vm<'a> {
                         .expect("All values to print present in stack.");
                     self.print_op(&op, first_arg)?
                 }
-                OpCode::AssignGlobal(c) => self.assign_global(c)?,
+                OpCode::SetGlobal(c) => self.set_global(c)?,
                 OpCode::GetGlobal(c) => self.get_global(c)?,
                 OpCode::JumpIfFalse(i) => self.jump(i, false)?,
                 OpCode::JumpIfTrue(i) => self.jump(i, true)?,
@@ -257,7 +257,7 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
-    fn assign_global(&mut self, index: usize) -> Result<(), CarlaeError> {
+    fn set_global(&mut self, index: usize) -> Result<(), CarlaeError> {
         let name = match self.read_constant(index) {
             Value::String(s) => s.clone(),
             _ => {

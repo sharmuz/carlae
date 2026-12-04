@@ -135,7 +135,7 @@ impl Compiler {
     ) -> Result<(), CarlaeError> {
         self.expression(chunk, initializer)?;
         let idx = chunk.add_constant(Value::String(Rc::new(name.lexeme.to_owned())));
-        chunk.add_op(OpCode::AssignGlobal(idx), name.line);
+        chunk.add_op(OpCode::SetGlobal(idx), name.line);
         Ok(())
     }
 
