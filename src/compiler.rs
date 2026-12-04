@@ -27,7 +27,7 @@ impl Compiler {
         }
     }
 
-    pub fn compile(&self, ast: Vec<Stmt>) -> Result<Chunk, CarlaeError> {
+    pub fn compile(&mut self, ast: Vec<Stmt>) -> Result<Chunk, CarlaeError> {
         let mut chunk = Chunk::new();
 
         for stmt in ast.iter() {
@@ -42,7 +42,7 @@ impl Compiler {
         Ok(chunk)
     }
 
-    fn statement(&self, chunk: &mut Chunk, stmt: &Stmt) -> Result<(), CarlaeError> {
+    fn statement(&mut self, chunk: &mut Chunk, stmt: &Stmt) -> Result<(), CarlaeError> {
         match stmt {
             Stmt::If(clause) => self.if_stmt(chunk, clause),
             Stmt::While(clause) => self.while_stmt(chunk, clause),
@@ -55,7 +55,7 @@ impl Compiler {
         }
     }
 
-    fn if_stmt(&self, chunk: &mut Chunk, clause: &IfClause) -> Result<(), CarlaeError> {
+    fn if_stmt(&mut self, chunk: &mut Chunk, clause: &IfClause) -> Result<(), CarlaeError> {
         self.expression(chunk, &clause.cond)?;
         let jumpif_idx = self.jump(chunk, OpCode::JumpIfFalse(chunk.code.len() + 3))?;
         chunk.add_op(OpCode::Pop, *chunk.lines.last().unwrap_or(&0));
@@ -76,7 +76,7 @@ impl Compiler {
         Ok(())
     }
 
-    fn while_stmt(&self, chunk: &mut Chunk, clause: &WhileClause) -> Result<(), CarlaeError> {
+    fn while_stmt(&mut self, chunk: &mut Chunk, clause: &WhileClause) -> Result<(), CarlaeError> {
         let cond_idx = chunk.code.len();
         self.expression(chunk, &clause.cond)?;
         let jumpif_idx = self.jump(chunk, OpCode::JumpIfFalse(chunk.code.len() + 2))?;
@@ -128,14 +128,37 @@ impl Compiler {
     }
 
     fn assignment_stmt(
-        &self,
+        &mut self,
         chunk: &mut Chunk,
         name: &Token,
         initializer: &Expr,
     ) -> Result<(), CarlaeError> {
         self.expression(chunk, initializer)?;
-        let idx = chunk.add_constant(Value::String(Rc::new(name.lexeme.to_owned())));
-        chunk.add_op(OpCode::SetGlobal(idx), name.line);
+
+        if self.scope_depth >= 1 {
+            let local = Local {
+                name: name.to_owned(),
+                depth: self.scope_depth,
+            };
+            let idx = if let Some(idx) = self
+                .locals
+                .iter()
+                .rev()
+                .position(|l| (l.depth == self.scope_depth) && (l.name.lexeme == name.lexeme))
+            {
+                let idx = self.locals.len() - (idx + 1);
+                self.locals[idx] = local;
+                idx
+            } else {
+                self.locals.push(local);
+                self.locals.len() - 1
+            };
+            chunk.add_op(OpCode::SetLocal(idx), name.line);
+        } else {
+            let idx = chunk.add_constant(Value::String(Rc::new(name.lexeme.to_owned())));
+            chunk.add_op(OpCode::SetGlobal(idx), name.line);
+        }
+
         Ok(())
     }
 

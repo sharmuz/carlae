@@ -89,6 +89,7 @@ impl<'a> Vm<'a> {
                 }
                 OpCode::SetGlobal(c) => self.set_global(c)?,
                 OpCode::GetGlobal(c) => self.get_global(c)?,
+                OpCode::SetLocal(i) => self.set_local(i)?,
                 OpCode::JumpIfFalse(i) => self.jump(i, false)?,
                 OpCode::JumpIfTrue(i) => self.jump(i, true)?,
                 OpCode::Jump(i) => self.ip = i,
@@ -299,6 +300,18 @@ impl<'a> Vm<'a> {
             }
         };
         Ok(())
+    }
+
+    fn set_local(&mut self, index: usize) -> Result<(), CarlaeError> {
+        if let Some(val) = self.stack.pop() {
+            self.stack[index] = val;
+            Ok(())
+        } else {
+            Err(CarlaeError::Runtime(format!(
+                "[Line {}]: Missing variable for variable assignment",
+                self.chunk.lines[self.ip - 1]
+            )))
+        }
     }
 
     fn jump(&mut self, to: usize, r#if: bool) -> Result<(), CarlaeError> {

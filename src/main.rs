@@ -75,7 +75,7 @@ fn run(source: String) -> Result<(), CarlaeError> {
     // let mut interpreter = Interpreter::new();
     // interpreter.interpret(&program)
 
-    let compiler = Compiler::new(true);
+    let mut compiler = Compiler::new(true);
     let chunk = compiler.compile(program)?;
 
     let mut vm = Vm::new(&chunk, true);
