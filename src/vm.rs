@@ -90,6 +90,7 @@ impl<'a> Vm<'a> {
                 OpCode::SetGlobal(c) => self.set_global(c)?,
                 OpCode::GetGlobal(c) => self.get_global(c)?,
                 OpCode::SetLocal(i) => self.set_local(i)?,
+                OpCode::GetLocal(i) => self.get_local(i)?,
                 OpCode::JumpIfFalse(i) => self.jump(i, false)?,
                 OpCode::JumpIfTrue(i) => self.jump(i, true)?,
                 OpCode::Jump(i) => self.ip = i,
@@ -309,6 +310,19 @@ impl<'a> Vm<'a> {
         } else {
             Err(CarlaeError::Runtime(format!(
                 "[Line {}]: Missing variable for variable assignment",
+                self.chunk.lines[self.ip - 1]
+            )))
+        }
+    }
+
+    // TODO: Handle local not present by trying global lookup
+    fn get_local(&mut self, index: usize) -> Result<(), CarlaeError> {
+        if let Some(val) = self.stack.get(index) {
+            self.stack.push(val.clone());
+            Ok(())
+        } else {
+            Err(CarlaeError::Runtime(format!(
+                "[Line {}]: Variable does not exist at stack index {index}",
                 self.chunk.lines[self.ip - 1]
             )))
         }
