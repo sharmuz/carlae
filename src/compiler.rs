@@ -312,7 +312,7 @@ impl Compiler {
     }
 
     fn variable(&self, chunk: &mut Chunk, token: &Token) -> Result<(), CarlaeError> {
-        // We want vm to get from stack instead of constants if scope not global
+        // We want vm to favour retrieving var from stack if scope is local
         if (self.scope_depth >= 1)
             && let Some(idx) = self
                 .locals
@@ -324,6 +324,7 @@ impl Compiler {
             chunk.add_op(OpCode::GetLocal(idx), token.line);
             return Ok(());
         }
+        // Otherwise fall back to global
         let idx = chunk.add_constant(Value::String(Rc::new(token.lexeme.to_owned())));
         chunk.add_op(OpCode::GetGlobal(idx), token.line);
         Ok(())
