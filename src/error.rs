@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use crate::expr::LiteralValue;
+use crate::object::CarlaeObject;
 
 #[derive(Debug)]
 pub enum CarlaeError {
@@ -9,7 +9,7 @@ pub enum CarlaeError {
     General(String),
     Io(std::io::Error),
     Parsing(String),
-    Return(Option<LiteralValue>),
+    Return(Option<CarlaeObject>), // TODO: Split out into separate Error for TW vs. VM?
     Runtime(String),
     Scanning(String),
 }

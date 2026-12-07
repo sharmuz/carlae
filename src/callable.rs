@@ -3,33 +3,21 @@ use std::fmt::Debug;
 use std::rc::Rc;
 
 use crate::error::CarlaeError;
-use crate::expr::LiteralValue;
 use crate::interpreter::Interpreter;
+use crate::object::CarlaeObject;
 use crate::stmt::FuncDef;
-
-pub trait Callable: Debug {
-    fn call(
-        &self,
-        args: Vec<LiteralValue>,
-        interpreter: &mut Interpreter,
-    ) -> Result<LiteralValue, CarlaeError>;
-
-    fn arity(&self) -> usize;
-
-    fn name(&self) -> &str;
-}
 
 #[derive(Debug, PartialEq)]
 pub struct CarlaeFunction {
     pub def: FuncDef,
 }
 
-impl Callable for CarlaeFunction {
-    fn call(
+impl CarlaeFunction {
+    pub fn call(
         &self,
-        args: Vec<LiteralValue>,
+        args: Vec<CarlaeObject>,
         interpreter: &mut Interpreter,
-    ) -> Result<LiteralValue, CarlaeError> {
+    ) -> Result<CarlaeObject, CarlaeError> {
         let previous = interpreter.env.clone();
         let globals = interpreter.globals.borrow().clone();
         interpreter.env = Rc::new(RefCell::new(globals));
@@ -47,23 +35,23 @@ impl Callable for CarlaeFunction {
 
         match res {
             // Implicitly returning None if no return stmt
-            Ok(_) => Ok(LiteralValue::None),
+            Ok(_) => Ok(CarlaeObject::None),
             Err(CarlaeError::Return(val)) => {
                 if let Some(v) = val {
                     Ok(v)
                 } else {
-                    Ok(LiteralValue::None)
+                    Ok(CarlaeObject::None)
                 }
             }
             Err(e) => Err(e),
         }
     }
 
-    fn arity(&self) -> usize {
+    pub fn arity(&self) -> usize {
         self.def.params.len()
     }
 
-    fn name(&self) -> &str {
+    pub fn name(&self) -> &str {
         &self.def.name.lexeme
     }
 }

@@ -1,6 +1,5 @@
 use std::rc::Rc;
 
-use crate::callable::Callable;
 use crate::token::Token;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -69,7 +68,6 @@ pub enum LiteralValue {
     Number(f64),
     Boolean(bool),
     String(String),
-    Function(Rc<dyn Callable>),
     None,
 }
 
@@ -80,7 +78,6 @@ impl std::fmt::Display for LiteralValue {
             Self::Boolean(true) => write!(f, "True"),
             Self::Boolean(false) => write!(f, "False"),
             Self::String(s) => write!(f, "{s}"),
-            Self::Function(g) => write!(f, "{}", g.name()),
             Self::None => write!(f, "None"),
         }
     }
@@ -92,7 +89,6 @@ impl PartialEq for LiteralValue {
             (Self::Number(x), Self::Number(y)) => x == y,
             (Self::Boolean(p), Self::Boolean(q)) => p == q,
             (Self::String(s), Self::String(t)) => s == t,
-            (Self::Function(f), Self::Function(g)) => Rc::ptr_eq(f, g),
             (Self::None, Self::None) => true,
             (_, _) => false,
         }

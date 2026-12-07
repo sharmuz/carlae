@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use crate::callable::CarlaeFunction;
 use crate::error::CarlaeError;
-use crate::expr::LiteralValue;
 use crate::interpreter::Interpreter;
+use crate::object::CarlaeObject;
 use crate::stmt::{
     Assignment, FuncDef, IfClause, PrintConfig, PrintMode, ReturnValue, Stmt, WhileClause,
 };
@@ -19,7 +19,7 @@ impl Interpreter {
                 let func = Rc::new(CarlaeFunction { def: f.clone() });
                 self.env
                     .borrow_mut()
-                    .bind(name.lexeme.clone(), LiteralValue::Function(func));
+                    .bind(name.lexeme.clone(), CarlaeObject::Function(func));
                 Ok(())
             }
             Stmt::If(IfClause { cond, then, r#else }) => {
@@ -50,7 +50,7 @@ impl Interpreter {
                 let vals = exprs
                     .iter()
                     .map(|e| self.evaluate(e))
-                    .collect::<Result<Vec<LiteralValue>, CarlaeError>>()?;
+                    .collect::<Result<Vec<CarlaeObject>, CarlaeError>>()?;
                 if let Some(e) = vals.first() {
                     print!("{e}")
                 }

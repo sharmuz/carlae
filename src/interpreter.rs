@@ -1,9 +1,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::builtins::Clock;
+use crate::builtins::{BuiltinFunction, Clock};
 use crate::environment::Environment;
 use crate::error::CarlaeError;
+use crate::object::CarlaeObject;
 use crate::stmt::Stmt;
 
 pub struct Interpreter {
@@ -18,9 +19,7 @@ impl Interpreter {
 
         globals.borrow_mut().bind(
             "clock".into(),
-            crate::expr::LiteralValue::Function(Rc::new(Clock {
-                name: "clock".into(),
-            })),
+            CarlaeObject::Builtin(BuiltinFunction::Clock),
         );
 
         Interpreter { globals, env }

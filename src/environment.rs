@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 
 use crate::error::CarlaeError;
-use crate::expr::LiteralValue;
+use crate::object::CarlaeObject;
 use crate::token::Token;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Environment {
-    values: HashMap<String, LiteralValue>,
+    values: HashMap<String, CarlaeObject>,
 }
 
 impl Environment {
@@ -16,7 +16,7 @@ impl Environment {
         }
     }
 
-    pub fn get(&self, name: &Token) -> Result<&LiteralValue, CarlaeError> {
+    pub fn get(&self, name: &Token) -> Result<&CarlaeObject, CarlaeError> {
         self.values
             .get(&(name.lexeme))
             .ok_or(CarlaeError::Evaluation(format!(
@@ -25,7 +25,7 @@ impl Environment {
             )))
     }
 
-    pub fn bind(&mut self, name: String, value: LiteralValue) -> Option<LiteralValue> {
+    pub fn bind(&mut self, name: String, value: CarlaeObject) -> Option<CarlaeObject> {
         self.values.insert(name, value)
     }
 }
@@ -40,14 +40,14 @@ mod tests {
         let mut env = Environment::new();
         let name = "foo".to_string();
 
-        env.bind(name, LiteralValue::Number(2.0));
+        env.bind(name, CarlaeObject::Number(2.0));
         let token = Token::new(
             TokenKind::Identifier("foo".to_string()),
             "foo".to_string(),
             1,
         );
 
-        assert!(matches!(env.get(&token), Ok(&LiteralValue::Number(2.0))))
+        assert!(matches!(env.get(&token), Ok(&CarlaeObject::Number(2.0))))
     }
 
     #[test]
@@ -55,7 +55,7 @@ mod tests {
         let mut env = Environment::new();
         let name = "foo".to_string();
 
-        env.bind(name, LiteralValue::Number(2.0));
+        env.bind(name, CarlaeObject::Number(2.0));
         let token = Token::new(
             TokenKind::Identifier("bar".to_string()),
             "bar".to_string(),

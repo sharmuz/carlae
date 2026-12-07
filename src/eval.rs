@@ -1,12 +1,13 @@
 use crate::error::CarlaeError;
-use crate::expr::{Expr, LiteralValue};
+use crate::expr::Expr;
 use crate::interpreter::Interpreter;
+use crate::object::CarlaeObject;
 use crate::token::{Token, TokenKind};
 
 impl Interpreter {
-    pub fn evaluate(&mut self, expr: &Expr) -> Result<LiteralValue, CarlaeError> {
+    pub fn evaluate(&mut self, expr: &Expr) -> Result<CarlaeObject, CarlaeError> {
         match expr {
-            Expr::Literal { value, token } => Ok(value.clone()),
+            Expr::Literal { value, token } => Ok(value.into()),
             Expr::Unary { operator, right } => self.eval_unary(operator, right),
             Expr::Binary {
                 left,
@@ -28,19 +29,19 @@ impl Interpreter {
         }
     }
 
-    fn eval_unary(&mut self, operator: &Token, right: &Expr) -> Result<LiteralValue, CarlaeError> {
+    fn eval_unary(&mut self, operator: &Token, right: &Expr) -> Result<CarlaeObject, CarlaeError> {
         let operand = self.evaluate(right)?;
 
         match (&operator.kind, operand) {
-            (TokenKind::Minus, LiteralValue::Number(n)) => Ok(LiteralValue::Number(-n)),
-            (TokenKind::Minus, b @ LiteralValue::Boolean(_)) => {
-                Ok(LiteralValue::Number(-b.as_number()?))
+            (TokenKind::Minus, CarlaeObject::Number(n)) => Ok(CarlaeObject::Number(-n)),
+            (TokenKind::Minus, b @ CarlaeObject::Boolean(_)) => {
+                Ok(CarlaeObject::Number(-b.as_number()?))
             }
             (TokenKind::Minus, val) => Err(CarlaeError::Evaluation(format!(
                 "[Line {}]: Bad operand type for unary -: '{val}'",
                 operator.line
             ))),
-            (TokenKind::Not, val) => Ok(LiteralValue::Boolean(!val.is_truthy())),
+            (TokenKind::Not, val) => Ok(CarlaeObject::Boolean(!val.is_truthy())),
             (k, _) => Err(CarlaeError::Evaluation(format!(
                 "[Line {}]: Invalid unary operator: {k:?}",
                 operator.line
@@ -53,24 +54,24 @@ impl Interpreter {
         left: &Expr,
         operator: &Token,
         right: &Expr,
-    ) -> Result<LiteralValue, CarlaeError> {
+    ) -> Result<CarlaeObject, CarlaeError> {
         let left = self.evaluate(left)?;
         let right = self.evaluate(right)?;
 
         match &operator.kind {
             TokenKind::Plus => match (left, right) {
-                (LiteralValue::Number(x), LiteralValue::Number(y)) => {
-                    Ok(LiteralValue::Number(x + y))
+                (CarlaeObject::Number(x), CarlaeObject::Number(y)) => {
+                    Ok(CarlaeObject::Number(x + y))
                 }
-                (LiteralValue::Number(x), b @ LiteralValue::Boolean(_))
-                | (b @ LiteralValue::Boolean(_), LiteralValue::Number(x)) => {
-                    Ok(LiteralValue::Number(x + b.as_number()?))
+                (CarlaeObject::Number(x), b @ CarlaeObject::Boolean(_))
+                | (b @ CarlaeObject::Boolean(_), CarlaeObject::Number(x)) => {
+                    Ok(CarlaeObject::Number(x + b.as_number()?))
                 }
-                (b @ LiteralValue::Boolean(_), c @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Number(b.as_number()? + c.as_number()?))
+                (b @ CarlaeObject::Boolean(_), c @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Number(b.as_number()? + c.as_number()?))
                 }
-                (LiteralValue::String(s), LiteralValue::String(t)) => {
-                    Ok(LiteralValue::String(format!("{s}{t}")))
+                (CarlaeObject::String(s), CarlaeObject::String(t)) => {
+                    Ok(CarlaeObject::String(format!("{s}{t}")))
                 }
                 (x, y) => Err(CarlaeError::Evaluation(format!(
                     "[Line {}]: Invalid arguments to binary operator +: {x}, {y}",
@@ -78,17 +79,17 @@ impl Interpreter {
                 ))),
             },
             TokenKind::Minus => match (left, right) {
-                (LiteralValue::Number(x), LiteralValue::Number(y)) => {
-                    Ok(LiteralValue::Number(x - y))
+                (CarlaeObject::Number(x), CarlaeObject::Number(y)) => {
+                    Ok(CarlaeObject::Number(x - y))
                 }
-                (LiteralValue::Number(x), b @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Number(x - b.as_number()?))
+                (CarlaeObject::Number(x), b @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Number(x - b.as_number()?))
                 }
-                (b @ LiteralValue::Boolean(_), LiteralValue::Number(x)) => {
-                    Ok(LiteralValue::Number(b.as_number()? - x))
+                (b @ CarlaeObject::Boolean(_), CarlaeObject::Number(x)) => {
+                    Ok(CarlaeObject::Number(b.as_number()? - x))
                 }
-                (b @ LiteralValue::Boolean(_), c @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Number(b.as_number()? - c.as_number()?))
+                (b @ CarlaeObject::Boolean(_), c @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Number(b.as_number()? - c.as_number()?))
                 }
                 (x, y) => Err(CarlaeError::Evaluation(format!(
                     "[Line {}]: Invalid arguments to binary operator -: {x}, {y}",
@@ -96,20 +97,20 @@ impl Interpreter {
                 ))),
             },
             TokenKind::Star => match (left, right) {
-                (LiteralValue::Number(x), LiteralValue::Number(y)) => {
-                    Ok(LiteralValue::Number(x * y))
+                (CarlaeObject::Number(x), CarlaeObject::Number(y)) => {
+                    Ok(CarlaeObject::Number(x * y))
                 }
-                (LiteralValue::Number(x), b @ LiteralValue::Boolean(_))
-                | (b @ LiteralValue::Boolean(_), LiteralValue::Number(x)) => {
-                    Ok(LiteralValue::Number(x * b.as_number()?))
+                (CarlaeObject::Number(x), b @ CarlaeObject::Boolean(_))
+                | (b @ CarlaeObject::Boolean(_), CarlaeObject::Number(x)) => {
+                    Ok(CarlaeObject::Number(x * b.as_number()?))
                 }
-                (b @ LiteralValue::Boolean(_), c @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Number(b.as_number()? * c.as_number()?))
+                (b @ CarlaeObject::Boolean(_), c @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Number(b.as_number()? * c.as_number()?))
                 }
-                (LiteralValue::String(s), LiteralValue::Number(n))
-                | (LiteralValue::Number(n), LiteralValue::String(s)) => {
+                (CarlaeObject::String(s), CarlaeObject::Number(n))
+                | (CarlaeObject::Number(n), CarlaeObject::String(s)) => {
                     if n.fract() == 0.0 {
-                        Ok(LiteralValue::String(s.repeat(n as usize)))
+                        Ok(CarlaeObject::String(s.repeat(n as usize)))
                     } else {
                         Err(CarlaeError::Evaluation(format!(
                             "[Line {}]: Can't multiply strings by fractional numbers",
@@ -117,9 +118,9 @@ impl Interpreter {
                         )))
                     }
                 }
-                (LiteralValue::String(s), b @ LiteralValue::Boolean(_))
-                | (b @ LiteralValue::Boolean(_), LiteralValue::String(s)) => {
-                    Ok(LiteralValue::String(s.repeat(b.as_number()? as usize)))
+                (CarlaeObject::String(s), b @ CarlaeObject::Boolean(_))
+                | (b @ CarlaeObject::Boolean(_), CarlaeObject::String(s)) => {
+                    Ok(CarlaeObject::String(s.repeat(b.as_number()? as usize)))
                 }
                 (x, y) => Err(CarlaeError::Evaluation(format!(
                     "[Line {}]: Invalid arguments to binary operator *: {x}, {y}",
@@ -127,44 +128,44 @@ impl Interpreter {
                 ))),
             },
             TokenKind::Slash => match (left, right) {
-                (LiteralValue::Number(x), LiteralValue::Number(y)) => {
+                (CarlaeObject::Number(x), CarlaeObject::Number(y)) => {
                     if y == 0.0 {
                         Err(CarlaeError::Evaluation(format!(
                             "[Line {}]: Cannot divide by zero",
                             operator.line
                         )))
                     } else {
-                        Ok(LiteralValue::Number(x / y))
+                        Ok(CarlaeObject::Number(x / y))
                     }
                 }
-                (LiteralValue::Number(x), b @ LiteralValue::Boolean(p)) => {
+                (CarlaeObject::Number(x), b @ CarlaeObject::Boolean(p)) => {
                     if !p {
                         Err(CarlaeError::Evaluation(format!(
                             "[Line {}]: Cannot divide by {b} == zero",
                             operator.line
                         )))
                     } else {
-                        Ok(LiteralValue::Number(x / b.as_number()?))
+                        Ok(CarlaeObject::Number(x / b.as_number()?))
                     }
                 }
-                (b @ LiteralValue::Boolean(_), LiteralValue::Number(x)) => {
+                (b @ CarlaeObject::Boolean(_), CarlaeObject::Number(x)) => {
                     if x == 0.0 {
                         Err(CarlaeError::Evaluation(format!(
                             "[Line {}]: Cannot divide by zero",
                             operator.line
                         )))
                     } else {
-                        Ok(LiteralValue::Number(b.as_number()? / x))
+                        Ok(CarlaeObject::Number(b.as_number()? / x))
                     }
                 }
-                (b @ LiteralValue::Boolean(_), c @ LiteralValue::Boolean(p)) => {
+                (b @ CarlaeObject::Boolean(_), c @ CarlaeObject::Boolean(p)) => {
                     if !p {
                         Err(CarlaeError::Evaluation(format!(
                             "[Line {}]: Cannot divide by {c} == zero",
                             operator.line
                         )))
                     } else {
-                        Ok(LiteralValue::Number(b.as_number()? / c.as_number()?))
+                        Ok(CarlaeObject::Number(b.as_number()? / c.as_number()?))
                     }
                 }
                 (x, y) => Err(CarlaeError::Evaluation(format!(
@@ -173,34 +174,34 @@ impl Interpreter {
                 ))),
             },
             TokenKind::EqualEqual => match (left, right) {
-                (LiteralValue::Number(n), b @ LiteralValue::Boolean(_))
-                | (b @ LiteralValue::Boolean(_), LiteralValue::Number(n)) => {
-                    Ok(LiteralValue::Boolean(n == b.as_number()?))
+                (CarlaeObject::Number(n), b @ CarlaeObject::Boolean(_))
+                | (b @ CarlaeObject::Boolean(_), CarlaeObject::Number(n)) => {
+                    Ok(CarlaeObject::Boolean(n == b.as_number()?))
                 }
-                (x, y) => Ok(LiteralValue::Boolean(x == y)),
+                (x, y) => Ok(CarlaeObject::Boolean(x == y)),
             },
             TokenKind::BangEqual => match (left, right) {
-                (LiteralValue::Number(n), b @ LiteralValue::Boolean(_))
-                | (b @ LiteralValue::Boolean(_), LiteralValue::Number(n)) => {
-                    Ok(LiteralValue::Boolean(n != b.as_number()?))
+                (CarlaeObject::Number(n), b @ CarlaeObject::Boolean(_))
+                | (b @ CarlaeObject::Boolean(_), CarlaeObject::Number(n)) => {
+                    Ok(CarlaeObject::Boolean(n != b.as_number()?))
                 }
-                (x, y) => Ok(LiteralValue::Boolean(x != y)),
+                (x, y) => Ok(CarlaeObject::Boolean(x != y)),
             },
             TokenKind::Greater => match (left, right) {
-                (LiteralValue::Number(x), LiteralValue::Number(y)) => {
-                    Ok(LiteralValue::Boolean(x > y))
+                (CarlaeObject::Number(x), CarlaeObject::Number(y)) => {
+                    Ok(CarlaeObject::Boolean(x > y))
                 }
-                (LiteralValue::Number(n), b @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Boolean(n > b.as_number()?))
+                (CarlaeObject::Number(n), b @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Boolean(n > b.as_number()?))
                 }
-                (b @ LiteralValue::Boolean(_), LiteralValue::Number(n)) => {
-                    Ok(LiteralValue::Boolean(b.as_number()? > n))
+                (b @ CarlaeObject::Boolean(_), CarlaeObject::Number(n)) => {
+                    Ok(CarlaeObject::Boolean(b.as_number()? > n))
                 }
-                (b @ LiteralValue::Boolean(_), c @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Boolean(b.as_number()? > c.as_number()?))
+                (b @ CarlaeObject::Boolean(_), c @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Boolean(b.as_number()? > c.as_number()?))
                 }
-                (LiteralValue::String(s), LiteralValue::String(t)) => {
-                    Ok(LiteralValue::Boolean(s > t))
+                (CarlaeObject::String(s), CarlaeObject::String(t)) => {
+                    Ok(CarlaeObject::Boolean(s > t))
                 }
                 (x, y) => Err(CarlaeError::Evaluation(format!(
                     "[Line {}]: Invalid arguments to binary operator >: {x}, {y}",
@@ -208,20 +209,20 @@ impl Interpreter {
                 ))),
             },
             TokenKind::GreaterEqual => match (left, right) {
-                (LiteralValue::Number(x), LiteralValue::Number(y)) => {
-                    Ok(LiteralValue::Boolean(x >= y))
+                (CarlaeObject::Number(x), CarlaeObject::Number(y)) => {
+                    Ok(CarlaeObject::Boolean(x >= y))
                 }
-                (LiteralValue::Number(n), b @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Boolean(n >= b.as_number()?))
+                (CarlaeObject::Number(n), b @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Boolean(n >= b.as_number()?))
                 }
-                (b @ LiteralValue::Boolean(_), LiteralValue::Number(n)) => {
-                    Ok(LiteralValue::Boolean(b.as_number()? >= n))
+                (b @ CarlaeObject::Boolean(_), CarlaeObject::Number(n)) => {
+                    Ok(CarlaeObject::Boolean(b.as_number()? >= n))
                 }
-                (b @ LiteralValue::Boolean(_), c @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Boolean(b.as_number()? >= c.as_number()?))
+                (b @ CarlaeObject::Boolean(_), c @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Boolean(b.as_number()? >= c.as_number()?))
                 }
-                (LiteralValue::String(s), LiteralValue::String(t)) => {
-                    Ok(LiteralValue::Boolean(s >= t))
+                (CarlaeObject::String(s), CarlaeObject::String(t)) => {
+                    Ok(CarlaeObject::Boolean(s >= t))
                 }
                 (x, y) => Err(CarlaeError::Evaluation(format!(
                     "[Line {}]: Invalid arguments to binary operator >=: {x}, {y}",
@@ -229,20 +230,20 @@ impl Interpreter {
                 ))),
             },
             TokenKind::Less => match (left, right) {
-                (LiteralValue::Number(x), LiteralValue::Number(y)) => {
-                    Ok(LiteralValue::Boolean(x < y))
+                (CarlaeObject::Number(x), CarlaeObject::Number(y)) => {
+                    Ok(CarlaeObject::Boolean(x < y))
                 }
-                (LiteralValue::Number(n), b @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Boolean(n < b.as_number()?))
+                (CarlaeObject::Number(n), b @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Boolean(n < b.as_number()?))
                 }
-                (b @ LiteralValue::Boolean(_), LiteralValue::Number(n)) => {
-                    Ok(LiteralValue::Boolean(b.as_number()? < n))
+                (b @ CarlaeObject::Boolean(_), CarlaeObject::Number(n)) => {
+                    Ok(CarlaeObject::Boolean(b.as_number()? < n))
                 }
-                (b @ LiteralValue::Boolean(_), c @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Boolean(b.as_number()? < c.as_number()?))
+                (b @ CarlaeObject::Boolean(_), c @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Boolean(b.as_number()? < c.as_number()?))
                 }
-                (LiteralValue::String(s), LiteralValue::String(t)) => {
-                    Ok(LiteralValue::Boolean(s < t))
+                (CarlaeObject::String(s), CarlaeObject::String(t)) => {
+                    Ok(CarlaeObject::Boolean(s < t))
                 }
                 (x, y) => Err(CarlaeError::Evaluation(format!(
                     "[Line {}]: Invalid arguments to binary operator <: {x}, {y}",
@@ -250,20 +251,20 @@ impl Interpreter {
                 ))),
             },
             TokenKind::LessEqual => match (left, right) {
-                (LiteralValue::Number(x), LiteralValue::Number(y)) => {
-                    Ok(LiteralValue::Boolean(x <= y))
+                (CarlaeObject::Number(x), CarlaeObject::Number(y)) => {
+                    Ok(CarlaeObject::Boolean(x <= y))
                 }
-                (LiteralValue::Number(n), b @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Boolean(n <= b.as_number()?))
+                (CarlaeObject::Number(n), b @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Boolean(n <= b.as_number()?))
                 }
-                (b @ LiteralValue::Boolean(_), LiteralValue::Number(n)) => {
-                    Ok(LiteralValue::Boolean(b.as_number()? <= n))
+                (b @ CarlaeObject::Boolean(_), CarlaeObject::Number(n)) => {
+                    Ok(CarlaeObject::Boolean(b.as_number()? <= n))
                 }
-                (b @ LiteralValue::Boolean(_), c @ LiteralValue::Boolean(_)) => {
-                    Ok(LiteralValue::Boolean(b.as_number()? <= c.as_number()?))
+                (b @ CarlaeObject::Boolean(_), c @ CarlaeObject::Boolean(_)) => {
+                    Ok(CarlaeObject::Boolean(b.as_number()? <= c.as_number()?))
                 }
-                (LiteralValue::String(s), LiteralValue::String(t)) => {
-                    Ok(LiteralValue::Boolean(s <= t))
+                (CarlaeObject::String(s), CarlaeObject::String(t)) => {
+                    Ok(CarlaeObject::Boolean(s <= t))
                 }
                 (x, y) => Err(CarlaeError::Evaluation(format!(
                     "[Line {}]: Invalid arguments to binary operator <=: {x}, {y}",
@@ -282,7 +283,7 @@ impl Interpreter {
         left: &Expr,
         operator: &Token,
         right: &Expr,
-    ) -> Result<LiteralValue, CarlaeError> {
+    ) -> Result<CarlaeObject, CarlaeError> {
         let left = self.evaluate(left)?;
 
         match &operator.kind {
@@ -312,14 +313,15 @@ impl Interpreter {
         callee: &Expr,
         args: &[Expr],
         paren: &Token,
-    ) -> Result<LiteralValue, CarlaeError> {
+    ) -> Result<CarlaeObject, CarlaeError> {
         let callee = self.evaluate(callee)?;
         let args = args
             .iter()
             .map(|a| self.evaluate(a))
-            .collect::<Result<Vec<LiteralValue>, CarlaeError>>()?;
+            .collect::<Result<Vec<CarlaeObject>, CarlaeError>>()?;
 
-        if let LiteralValue::Function(f) = callee {
+        // TODO: Handle CarlaeObject::Builtin via match
+        if let CarlaeObject::Function(f) = callee {
             if args.len() == f.arity() {
                 f.call(args, self)
             } else {
@@ -339,35 +341,11 @@ impl Interpreter {
     }
 }
 
-impl LiteralValue {
-    pub fn as_number(&self) -> Result<f64, CarlaeError> {
-        match self {
-            Self::Number(n) => Ok(*n),
-            Self::Boolean(b) => Ok((*b as i32) as f64),
-            Self::String(s) => Err(CarlaeError::Evaluation(format!(
-                "Cannot convert String to f64: {s}"
-            ))),
-            Self::Function(f) => Err(CarlaeError::Evaluation(format!(
-                "Cannot convert function to f64: {}",
-                f.name()
-            ))),
-            Self::None => Err(CarlaeError::Evaluation("Cannot convert None to f64".into())),
-        }
-    }
-
-    pub fn is_truthy(&self) -> bool {
-        match self {
-            Self::Boolean(b) => *b,
-            Self::Number(n) => *n != 0.0,
-            Self::String(s) => !s.is_empty(),
-            Self::Function(_) => true,
-            Self::None => false,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use crate::expr::LiteralValue;
+    use crate::object::CarlaeObject;
+
     use super::*;
 
     fn number(value: f64) -> Expr {
@@ -428,7 +406,7 @@ mod tests {
             "+",
             number(2.0),
         )));
-        let expected = LiteralValue::Number(3.0);
+        let expected = CarlaeObject::Number(3.0);
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 
@@ -454,7 +432,7 @@ mod tests {
             "-",
             number(5.0),
         )));
-        let expected = LiteralValue::Number(13.0);
+        let expected = CarlaeObject::Number(13.0);
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 
@@ -480,7 +458,7 @@ mod tests {
             "+",
             binary(boolean(true), TokenKind::Star, "*", boolean(false)),
         )));
-        let expected = LiteralValue::Number(18.0);
+        let expected = CarlaeObject::Number(18.0);
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 
@@ -506,7 +484,7 @@ mod tests {
             "+",
             binary(boolean(false), TokenKind::Star, "*", string("unused")),
         )));
-        let expected = LiteralValue::String("CarlaeCarlae!".into());
+        let expected = CarlaeObject::String("CarlaeCarlae!".into());
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 
@@ -522,7 +500,7 @@ mod tests {
             "==",
             binary(number(6.0), TokenKind::Slash, "/", number(2.0)),
         )));
-        let expected = LiteralValue::Boolean(true);
+        let expected = CarlaeObject::Boolean(true);
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 
@@ -538,7 +516,7 @@ mod tests {
             ">",
             string("car"),
         )));
-        let expected = LiteralValue::Boolean(true);
+        let expected = CarlaeObject::Boolean(true);
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 
@@ -549,18 +527,18 @@ mod tests {
     fn evals_not_per_truthiness() {
         let mut itpr = Interpreter::new();
         let cases = [
-            (boolean(true), LiteralValue::Boolean(false)),
-            (boolean(false), LiteralValue::Boolean(true)),
-            (number(0.0), LiteralValue::Boolean(true)),
-            (number(-88.0), LiteralValue::Boolean(false)),
-            (string(""), LiteralValue::Boolean(true)),
-            (string("hello"), LiteralValue::Boolean(false)),
+            (boolean(true), CarlaeObject::Boolean(false)),
+            (boolean(false), CarlaeObject::Boolean(true)),
+            (number(0.0), CarlaeObject::Boolean(true)),
+            (number(-88.0), CarlaeObject::Boolean(false)),
+            (string(""), CarlaeObject::Boolean(true)),
+            (string("hello"), CarlaeObject::Boolean(false)),
             (
                 Expr::Literal {
                     value: LiteralValue::None,
                     token: Token::new(TokenKind::None, "None".into(), 1),
                 },
-                LiteralValue::Boolean(true),
+                CarlaeObject::Boolean(true),
             ),
         ];
 
@@ -581,7 +559,7 @@ mod tests {
             "not",
             unary(TokenKind::Not, "not", string("hello")),
         );
-        let expected = LiteralValue::Boolean(true);
+        let expected = CarlaeObject::Boolean(true);
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 
@@ -592,7 +570,7 @@ mod tests {
     fn or_returns_left_when_both_operands_are_truthy() {
         let mut itpr = Interpreter::new();
         let expr = logical(string("cat"), TokenKind::Or, "or", number(1.0));
-        let expected = LiteralValue::String("cat".into());
+        let expected = CarlaeObject::String("cat".into());
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 
@@ -603,7 +581,7 @@ mod tests {
     fn or_returns_right_when_both_operands_are_falsey() {
         let mut itpr = Interpreter::new();
         let expr = logical(string(""), TokenKind::Or, "or", number(0.0));
-        let expected = LiteralValue::Number(0.0);
+        let expected = CarlaeObject::Number(0.0);
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 
@@ -614,7 +592,7 @@ mod tests {
     fn and_returns_left_when_left_is_falsey() {
         let mut itpr = Interpreter::new();
         let expr = logical(number(0.0), TokenKind::And, "and", string("cat"));
-        let expected = LiteralValue::Number(0.0);
+        let expected = CarlaeObject::Number(0.0);
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 
@@ -625,7 +603,7 @@ mod tests {
     fn and_returns_right_when_both_operands_are_truthy() {
         let mut itpr = Interpreter::new();
         let expr = logical(string("cat"), TokenKind::And, "and", number(1.0));
-        let expected = LiteralValue::Number(1.0);
+        let expected = CarlaeObject::Number(1.0);
 
         let eval = itpr.evaluate(&expr).expect("Expression is evaluated");
 

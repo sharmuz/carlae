@@ -24,6 +24,7 @@ mod eval;
 mod exec;
 mod expr;
 mod interpreter;
+mod object;
 mod parser;
 mod scanner;
 mod stmt;
