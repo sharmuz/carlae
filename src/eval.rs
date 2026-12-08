@@ -363,6 +363,27 @@ impl Interpreter {
             BuiltinFunction::Clock => BuiltinFunction::clock()
                 .map(|x| x.into())
                 .map_err(|e| e.into()),
+            BuiltinFunction::NthPolygonal => match (&args[0], &args[1]) {
+                (CarlaeObject::Number(n), CarlaeObject::Boolean(square)) => {
+                    let n = if n.is_sign_positive() && n - n.floor() == 0.0 {
+                        *n as usize
+                    } else {
+                        return Err(CarlaeError::Evaluation(format!(
+                            "[Line {}]: {b} requires a whole number for n",
+                            paren.line
+                        )));
+                    };
+                    BuiltinFunction::nth_polygonal(n, *square)
+                        .map(|x| x.into())
+                        .map_err(|e| e.into())
+                }
+                (first, second) => {
+                    return Err(CarlaeError::Evaluation(format!(
+                        "[Line {}]: {b} expects args number, boolean, but received {first}, {second}",
+                        paren.line
+                    )));
+                }
+            },
         };
 
         res.map_err(|e| {
