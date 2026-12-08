@@ -1,10 +1,7 @@
 use std::fmt::Debug;
 use std::time::{Duration, SystemTime, SystemTimeError};
 
-use crate::error::CarlaeError;
-use crate::interpreter::Interpreter;
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BuiltinFunction {
     Clock,
 }
@@ -17,24 +14,16 @@ impl std::fmt::Display for BuiltinFunction {
     }
 }
 
-#[derive(Debug)]
-pub struct Clock {
-    pub name: String,
-}
+impl BuiltinFunction {
+    pub fn arity(&self) -> usize {
+        match self {
+            Self::Clock => 0,
+        }
+    }
 
-impl Clock {
-    fn run(&self) -> Result<f64, SystemTimeError> {
+    pub fn clock() -> Result<f64, SystemTimeError> {
         SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .map(|t| Duration::as_secs_f64(&t))
-        // .map_err(|e| CarlaeError::General(format!("Unable to determine system time: {e}")))
-    }
-
-    fn arity(&self) -> usize {
-        0
-    }
-
-    fn name(&self) -> &str {
-        &self.name
     }
 }

@@ -1,3 +1,6 @@
+use std::error::Error;
+
+use crate::builtins::BuiltinFunction;
 use crate::error::CarlaeError;
 use crate::expr::Expr;
 use crate::interpreter::Interpreter;
@@ -320,24 +323,54 @@ impl Interpreter {
             .map(|a| self.evaluate(a))
             .collect::<Result<Vec<CarlaeObject>, CarlaeError>>()?;
 
-        // TODO: Handle CarlaeObject::Builtin via match
-        if let CarlaeObject::Function(f) = callee {
-            if args.len() == f.arity() {
-                f.call(args, self)
-            } else {
-                Err(CarlaeError::Evaluation(format!(
-                    "[Line {}] Function expected {} args but received {}",
-                    paren.line,
-                    f.arity(),
-                    args.len()
-                )))
+        match callee {
+            CarlaeObject::Function(f) => {
+                if args.len() == f.arity() {
+                    f.call(args, self)
+                } else {
+                    Err(CarlaeError::Evaluation(format!(
+                        "[Line {}]: Function expected {} args but received {}",
+                        paren.line,
+                        f.arity(),
+                        args.len()
+                    )))
+                }
             }
-        } else {
-            Err(CarlaeError::Evaluation(format!(
-                "[Line {}] `{}` is not callable",
+            CarlaeObject::Builtin(b) => self.call_builtin(b, args, paren),
+            _ => Err(CarlaeError::Evaluation(format!(
+                "[Line {}]: `{}` is not callable",
                 paren.line, callee
-            )))
+            ))),
         }
+    }
+
+    fn call_builtin(
+        &self,
+        b: BuiltinFunction,
+        args: Vec<CarlaeObject>,
+        paren: &Token,
+    ) -> Result<CarlaeObject, CarlaeError> {
+        if args.len() != b.arity() {
+            return Err(CarlaeError::Evaluation(format!(
+                "[Line {}]: Built-function {b} expected {} args but received {}",
+                paren.line,
+                b.arity(),
+                args.len()
+            )));
+        }
+
+        let res: Result<CarlaeObject, Box<dyn Error>> = match b {
+            BuiltinFunction::Clock => BuiltinFunction::clock()
+                .map(|x| x.into())
+                .map_err(|e| e.into()),
+        };
+
+        res.map_err(|e| {
+            CarlaeError::Evaluation(format!(
+                "[Line {}]: Built-in function {b} returned error: {e}",
+                paren.line
+            ))
+        })
     }
 }
 

@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::builtins::{BuiltinFunction, Clock};
+use crate::builtins::BuiltinFunction;
 use crate::environment::Environment;
 use crate::error::CarlaeError;
 use crate::object::CarlaeObject;
@@ -17,10 +17,8 @@ impl Interpreter {
         let globals = Rc::new(RefCell::new(Environment::new()));
         let env = globals.clone();
 
-        globals.borrow_mut().bind(
-            "clock".into(),
-            CarlaeObject::Builtin(BuiltinFunction::Clock),
-        );
+        let clock = CarlaeObject::Builtin(BuiltinFunction::Clock);
+        globals.borrow_mut().bind(clock.to_string(), clock);
 
         Interpreter { globals, env }
     }

@@ -84,3 +84,21 @@ impl From<&LiteralValue> for CarlaeObject {
         }
     }
 }
+
+impl From<usize> for CarlaeObject {
+    fn from(value: usize) -> Self {
+        Self::Number(value as f64)
+    }
+}
+
+impl From<f64> for CarlaeObject {
+    fn from(value: f64) -> Self {
+        Self::Number(value)
+    }
+}
+
+impl From<bool> for CarlaeObject {
+    fn from(value: bool) -> Self {
+        Self::Boolean(value)
+    }
+}
