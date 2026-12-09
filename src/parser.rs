@@ -1,3 +1,5 @@
+use std::fmt::format;
+
 use crate::error::CarlaeError;
 use crate::expr::{Expr, LiteralValue};
 use crate::stmt::{
@@ -11,6 +13,7 @@ pub struct Parser {
     tokens: Vec<Token>,
     current: usize,
     has_error: bool,
+    func_depth: usize,
 }
 
 impl Parser {
@@ -19,6 +22,7 @@ impl Parser {
             tokens,
             current: 0,
             has_error: false,
+            func_depth: 0,
         }
     }
 
@@ -170,7 +174,10 @@ impl Parser {
             )));
         };
 
-        let body = self.suite()?;
+        self.func_depth += 1;
+        let body = self.suite();
+        self.func_depth = self.func_depth.strict_sub(1);
+        let body = body?;
 
         Ok(Stmt::Function(FuncDef { name, params, body }))
     }
@@ -307,6 +314,12 @@ impl Parser {
     }
 
     fn return_stmt(&mut self, line: usize) -> Result<Stmt, CarlaeError> {
+        if self.func_depth == 0 {
+            return Err(CarlaeError::Parsing(format!(
+                "[Line {line}] return statement cannot occur outside of a function"
+            )));
+        }
+
         let keyword = self.previous().clone();
         let value = if !self.current_matches(&[TokenKind::Newline]) {
             Some(self.expression()?)
