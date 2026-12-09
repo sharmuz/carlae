@@ -26,6 +26,8 @@ impl Interpreter {
     pub fn interpret(&mut self, program: &[Stmt]) -> Result<(), CarlaeError> {
         for stmt in program.iter() {
             self.execute(stmt)?
+                .continue_ok()
+                .map_err(|e| CarlaeError::Runtime("return statement outside of function".into()))?
         }
 
         Ok(())

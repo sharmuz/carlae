@@ -1,3 +1,4 @@
+use std::ops::ControlFlow;
 use std::rc::Rc;
 
 use crate::callable::CarlaeFunction;
@@ -9,38 +10,44 @@ use crate::stmt::{
 };
 
 impl Interpreter {
-    pub fn execute(&mut self, stmt: &Stmt) -> Result<(), CarlaeError> {
+    pub fn execute(&mut self, stmt: &Stmt) -> Result<ControlFlow<CarlaeObject>, CarlaeError> {
         match stmt {
             Stmt::Expression(expr) => {
                 self.evaluate(expr)?;
-                Ok(())
+                Ok(ControlFlow::Continue(()))
             }
             Stmt::Function(f @ FuncDef { name, .. }) => {
                 let func = Rc::new(CarlaeFunction { def: f.clone() });
                 self.env
                     .borrow_mut()
                     .bind(name.lexeme.clone(), CarlaeObject::Function(func));
-                Ok(())
+                Ok(ControlFlow::Continue(()))
             }
             Stmt::If(IfClause { cond, then, r#else }) => {
                 if self.evaluate(cond)?.is_truthy() {
                     for stmt in then.iter() {
-                        self.execute(stmt)?;
+                        if let ControlFlow::Break(obj) = self.execute(stmt)? {
+                            return Ok(ControlFlow::Break(obj));
+                        }
                     }
                 } else if let Some(else_stmts) = r#else {
                     for stmt in else_stmts.iter() {
-                        self.execute(stmt)?;
+                        if let ControlFlow::Break(obj) = self.execute(stmt)? {
+                            return Ok(ControlFlow::Break(obj));
+                        }
                     }
                 }
-                Ok(())
+                Ok(ControlFlow::Continue(()))
             }
             Stmt::While(WhileClause { cond, body }) => {
                 while self.evaluate(cond)?.is_truthy() {
                     for stmt in body.iter() {
-                        self.execute(stmt)?;
+                        if let ControlFlow::Break(obj) = self.execute(stmt)? {
+                            return Ok(ControlFlow::Break(obj));
+                        }
                     }
                 }
-                Ok(())
+                Ok(ControlFlow::Continue(()))
             }
             Stmt::Print(PrintConfig {
                 keyword,
@@ -60,21 +67,21 @@ impl Interpreter {
                 if matches!(mode, PrintMode::FinalNewline) {
                     println!();
                 }
-                Ok(())
+                Ok(ControlFlow::Continue(()))
             }
             Stmt::Return(ReturnValue { value, .. }) => {
                 let ret = if let Some(expr) = value {
-                    Some(self.evaluate(expr)?)
+                    self.evaluate(expr)?
                 } else {
-                    None
+                    CarlaeObject::None
                 };
 
-                Err(CarlaeError::Return(ret))
+                Ok(ControlFlow::Break(ret))
             }
             Stmt::Variable(Assignment { name, initializer }) => {
                 let value = self.evaluate(initializer)?;
                 self.env.borrow_mut().bind(name.lexeme.to_string(), value);
-                Ok(())
+                Ok(ControlFlow::Continue(()))
             }
         }
     }

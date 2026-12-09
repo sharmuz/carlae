@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::fmt::Debug;
+use std::ops::ControlFlow;
 use std::rc::Rc;
 
 use crate::error::CarlaeError;
@@ -26,24 +27,23 @@ impl CarlaeFunction {
             interpreter.env.borrow_mut().bind(param.lexeme.clone(), arg);
         }
 
-        let res: Result<(), CarlaeError> = self
+        let res: ControlFlow<Result<CarlaeObject, CarlaeError>> = self
             .def
             .body
             .iter()
-            .try_for_each(|stmt| interpreter.execute(stmt));
+            .try_for_each(|stmt| match interpreter.execute(stmt) {
+                Ok(ControlFlow::Break(obj)) => ControlFlow::Break(Ok(obj)),
+                Ok(ControlFlow::Continue(_)) => ControlFlow::Continue(()),
+                Err(e) => ControlFlow::Break(Err(e)),
+            });
+
         interpreter.env = previous;
 
         match res {
             // Implicitly returning None if no return stmt
-            Ok(_) => Ok(CarlaeObject::None),
-            Err(CarlaeError::Return(val)) => {
-                if let Some(v) = val {
-                    Ok(v)
-                } else {
-                    Ok(CarlaeObject::None)
-                }
-            }
-            Err(e) => Err(e),
+            ControlFlow::Continue(_) => Ok(CarlaeObject::None),
+            ControlFlow::Break(Ok(obj)) => Ok(obj),
+            ControlFlow::Break(Err(e)) => Err(e),
         }
     }
 

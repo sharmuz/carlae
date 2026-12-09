@@ -1,7 +1,5 @@
 use std::error::Error;
 
-use crate::object::CarlaeObject;
-
 #[derive(Debug)]
 pub enum CarlaeError {
     Compile(String),
@@ -9,7 +7,6 @@ pub enum CarlaeError {
     General(String),
     Io(std::io::Error),
     Parsing(String),
-    Return(Option<CarlaeObject>), // TODO: Split out into separate Error for TW vs. VM?
     Runtime(String),
     Scanning(String),
 }
@@ -22,13 +19,6 @@ impl std::fmt::Display for CarlaeError {
             Self::General(s) => write!(f, "{s}"),
             Self::Io(e) => write!(f, "{e}"),
             Self::Parsing(s) => write!(f, "{s}"),
-            Self::Return(val) => {
-                if let Some(v) = val {
-                    write!(f, "return {v}")
-                } else {
-                    write!(f, "return")
-                }
-            }
             Self::Runtime(s) => write!(f, "{s}"),
             Self::Scanning(s) => write!(f, "{s}"),
         }
