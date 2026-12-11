@@ -2,6 +2,7 @@ use std::fmt::{self, write};
 
 use crate::value::Value;
 
+#[derive(Debug, Clone)]
 pub struct Chunk {
     pub code: Vec<OpCode>,
     pub constants: Vec<Value>,
@@ -47,7 +48,7 @@ impl fmt::Display for Chunk {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum OpCode {
     Constant(usize),
     True,

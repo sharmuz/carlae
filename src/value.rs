@@ -1,12 +1,15 @@
 use std::rc::Rc;
 
+use crate::chunk::Chunk;
 use crate::error::CarlaeError;
+use crate::stmt::FuncDef;
 
 #[derive(Clone, Debug)]
 pub enum Value {
     Number(f64),
     Boolean(bool),
     String(Rc<String>),
+    Function(Rc<CarlaeFunction>),
     None,
 }
 
@@ -17,6 +20,7 @@ impl std::fmt::Display for Value {
             Self::Boolean(true) => write!(f, "True"),
             Self::Boolean(false) => write!(f, "False"),
             Self::String(s) => write!(f, "\"{s}\""),
+            Self::Function(g) => write!(f, "{}", g.name),
             Self::None => write!(f, "None"),
         }
     }
@@ -28,6 +32,9 @@ impl Value {
             Self::Number(n) => Ok(*n),
             Self::Boolean(b) => Ok((*b as i32) as f64),
             Self::String(_) => Err(CarlaeError::Runtime("Cannot convert str to float".into())),
+            Self::Function(_) => Err(CarlaeError::Runtime(
+                "Cannot convert function to float".into(),
+            )),
             Self::None => Err(CarlaeError::Runtime("Cannot convert None to float".into())),
         }
     }
@@ -37,11 +44,29 @@ impl Value {
             Self::Boolean(b) => *b,
             Self::Number(n) => *n != 0.0,
             Self::String(s) => !s.is_empty(),
+            Self::Function(_) => true,
             Self::None => false,
         }
     }
 
     pub fn is_falsey(&self) -> bool {
         !self.is_truthy()
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct CarlaeFunction {
+    chunk: Chunk,
+    name: String,
+    arity: usize,
+}
+
+impl CarlaeFunction {
+    fn new() -> Self {
+        Self {
+            chunk: Chunk::new(),
+            name: String::new(),
+            arity: 0,
+        }
     }
 }
