@@ -12,6 +12,7 @@ use crate::error::CarlaeError;
 use crate::interpreter::Interpreter;
 use crate::parser::Parser;
 use crate::scanner::Scanner;
+use crate::value::FunctionKind;
 use crate::vm::Vm;
 
 mod builtins;
@@ -70,15 +71,15 @@ fn run(source: String) -> Result<(), CarlaeError> {
     let mut parser = Parser::new(scanner.tokens);
     let program = parser.parse()?;
     // for stmt in program.iter() {
-        // println!("{stmt:?}")
+    // println!("{stmt:?}")
     // }
 
     // let mut interpreter = Interpreter::new();
     // interpreter.interpret(&program)
 
-    let mut compiler = Compiler::new(true);
-    let chunk = compiler.compile(program)?;
+    let mut compiler = Compiler::new(FunctionKind::Script, true);
+    compiler.compile(program)?;
 
-    let mut vm = Vm::new(&chunk, true);
+    let mut vm = Vm::new(&compiler.function.chunk, true);
     vm.run()
 }

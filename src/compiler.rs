@@ -1,13 +1,15 @@
 use std::rc::Rc;
 
-use crate::chunk::{Chunk, OpCode};
+use crate::chunk::OpCode;
 use crate::error::CarlaeError;
 use crate::expr::{Expr, LiteralValue};
 use crate::stmt::{self, Assignment, IfClause, PrintConfig, PrintMode, Stmt, WhileClause};
 use crate::token::{Token, TokenKind};
-use crate::value::Value;
+use crate::value::{CarlaeFunction, FunctionKind, Value};
 
 pub struct Compiler {
+    pub function: CarlaeFunction, // TODO: Handle return Chunk in compile
+    kind: FunctionKind,
     locals: Vec<Local>,
     scope_depth: usize,
     dump_code: bool,
@@ -19,81 +21,92 @@ struct Local {
 }
 
 impl Compiler {
-    pub fn new(dump_code: bool) -> Self {
+    pub fn new(kind: FunctionKind, dump_code: bool) -> Self {
+        let vm_reserved = Local {
+            name: Token::new(TokenKind::Eof, "".into(), 0),
+            depth: 0,
+        };
+
         Compiler {
-            locals: Vec::new(),
+            function: CarlaeFunction::new(),
+            kind,
+            locals: vec![vm_reserved],
             scope_depth: 0,
             dump_code,
         }
     }
 
-    pub fn compile(&mut self, ast: Vec<Stmt>) -> Result<Chunk, CarlaeError> {
-        let mut chunk = Chunk::new();
-
+    pub fn compile(&mut self, ast: Vec<Stmt>) -> Result<(), CarlaeError> {
         for stmt in ast.iter() {
-            self.statement(&mut chunk, stmt)?;
+            self.statement(stmt)?;
         }
-        let line = chunk.lines.last().unwrap_or(&0);
-        chunk.add_op(OpCode::Return, *line);
 
+        let chunk = &mut self.function.chunk;
+        chunk.add_op(OpCode::Return, chunk.last_line());
         if self.dump_code {
             println!("{chunk}")
         }
-        Ok(chunk)
+
+        Ok(())
     }
 
-    fn statement(&mut self, chunk: &mut Chunk, stmt: &Stmt) -> Result<(), CarlaeError> {
+    fn statement(&mut self, stmt: &Stmt) -> Result<(), CarlaeError> {
         match stmt {
-            Stmt::If(clause) => self.if_stmt(chunk, clause),
-            Stmt::While(clause) => self.while_stmt(chunk, clause),
-            Stmt::Print(cfg) => self.print_stmt(chunk, cfg),
-            Stmt::Expression(expr) => self.expression_stmt(chunk, expr),
+            Stmt::If(clause) => self.if_stmt(clause),
+            Stmt::While(clause) => self.while_stmt(clause),
+            Stmt::Print(cfg) => self.print_stmt(cfg),
+            Stmt::Expression(expr) => self.expression_stmt(expr),
             Stmt::Variable(Assignment { name, initializer }) => {
-                self.assignment_stmt(chunk, name, initializer)
+                self.assignment_stmt(name, initializer)
             }
             s => Err(CarlaeError::Compile(format!("Unknown statement {s}"))),
         }
     }
 
-    fn if_stmt(&mut self, chunk: &mut Chunk, clause: &IfClause) -> Result<(), CarlaeError> {
-        self.expression(chunk, &clause.cond)?;
-        let jumpif_idx = self.jump(chunk, OpCode::JumpIfFalse(chunk.code.len() + 3))?;
-        chunk.add_op(OpCode::Pop, *chunk.lines.last().unwrap_or(&0));
+    fn if_stmt(&mut self, clause: &IfClause) -> Result<(), CarlaeError> {
+        self.expression(&clause.cond)?;
+        let jumpif_idx = self.jump(OpCode::JumpIfFalse(self.function.chunk.code.len() + 3))?;
+        let line = self.function.chunk.last_line();
+        self.function.chunk.add_op(OpCode::Pop, line);
         for stmt in &clause.then {
-            self.statement(chunk, stmt)?;
+            self.statement(stmt)?;
         }
 
-        let jump_idx = self.jump(chunk, OpCode::Jump(chunk.code.len() + 2))?;
-        chunk.add_op(OpCode::Pop, *chunk.lines.last().unwrap_or(&0));
+        let jump_idx = self.jump(OpCode::Jump(self.function.chunk.code.len() + 2))?;
+        let chunk = &mut self.function.chunk;
+        chunk.add_op(OpCode::Pop, chunk.last_line());
         chunk.code[jumpif_idx] = OpCode::JumpIfFalse(chunk.code.len() - 1);
         if let Some(else_stmts) = &clause.r#else {
             for stmt in else_stmts {
-                self.statement(chunk, stmt)?;
+                self.statement(stmt)?;
             }
         }
-        chunk.code[jump_idx] = OpCode::Jump(chunk.code.len());
+        self.function.chunk.code[jump_idx] = OpCode::Jump(self.function.chunk.code.len());
 
         Ok(())
     }
 
-    fn while_stmt(&mut self, chunk: &mut Chunk, clause: &WhileClause) -> Result<(), CarlaeError> {
-        let cond_idx = chunk.code.len();
-        self.expression(chunk, &clause.cond)?;
-        let jumpif_idx = self.jump(chunk, OpCode::JumpIfFalse(chunk.code.len() + 2))?;
-        chunk.add_op(OpCode::Pop, *chunk.lines.last().unwrap_or(&0));
+    fn while_stmt(&mut self, clause: &WhileClause) -> Result<(), CarlaeError> {
+        let cond_idx = self.function.chunk.code.len();
+        self.expression(&clause.cond)?;
+        let jumpif_idx = self.jump(OpCode::JumpIfFalse(self.function.chunk.code.len() + 2))?;
+        let line = self.function.chunk.last_line();
+        self.function.chunk.add_op(OpCode::Pop, line);
 
         for stmt in &clause.body {
-            self.statement(chunk, stmt)?;
+            self.statement(stmt)?;
         }
-        chunk.add_op(OpCode::Jump(cond_idx), *chunk.lines.last().unwrap_or(&0));
+        let chunk = &mut self.function.chunk;
+        chunk.add_op(OpCode::Jump(cond_idx), chunk.last_line());
         chunk.code[jumpif_idx] = OpCode::JumpIfFalse(chunk.code.len());
-        chunk.add_op(OpCode::Pop, *chunk.lines.last().unwrap_or(&0));
+        chunk.add_op(OpCode::Pop, chunk.last_line());
 
         Ok(())
     }
 
-    fn jump(&self, chunk: &mut Chunk, op: OpCode) -> Result<usize, CarlaeError> {
-        let line = *chunk.lines.last().unwrap_or(&0);
+    fn jump(&mut self, op: OpCode) -> Result<usize, CarlaeError> {
+        let chunk = &mut self.function.chunk;
+        let line = chunk.last_line();
         let op = match op {
             OpCode::Jump(_) | OpCode::JumpIfFalse(_) | OpCode::JumpIfTrue(_) => op,
             _ => {
@@ -107,10 +120,11 @@ impl Compiler {
         Ok(chunk.code.len() - 1)
     }
 
-    fn print_stmt(&self, chunk: &mut Chunk, cfg: &PrintConfig) -> Result<(), CarlaeError> {
+    fn print_stmt(&mut self, cfg: &PrintConfig) -> Result<(), CarlaeError> {
         for expr in &cfg.exprs {
-            self.expression(chunk, expr)?;
+            self.expression(expr)?;
         }
+        let chunk = &mut self.function.chunk;
         let n = cfg.exprs.len();
         match cfg.mode {
             PrintMode::FinalNewline => chunk.add_op(OpCode::Println(n), cfg.keyword.line),
@@ -120,20 +134,16 @@ impl Compiler {
         Ok(())
     }
 
-    fn expression_stmt(&self, chunk: &mut Chunk, expr: &Expr) -> Result<(), CarlaeError> {
-        self.expression(chunk, expr)?;
-        let line = chunk.lines.last().unwrap_or(&0);
-        chunk.add_op(OpCode::Pop, *line);
+    fn expression_stmt(&mut self, expr: &Expr) -> Result<(), CarlaeError> {
+        self.expression(expr)?;
+        let chunk = &mut self.function.chunk;
+        chunk.add_op(OpCode::Pop, chunk.last_line());
         Ok(())
     }
 
-    fn assignment_stmt(
-        &mut self,
-        chunk: &mut Chunk,
-        name: &Token,
-        initializer: &Expr,
-    ) -> Result<(), CarlaeError> {
-        self.expression(chunk, initializer)?;
+    fn assignment_stmt(&mut self, name: &Token, initializer: &Expr) -> Result<(), CarlaeError> {
+        self.expression(initializer)?;
+        let chunk = &mut self.function.chunk;
 
         if self.scope_depth >= 1 {
             let local = Local {
@@ -162,28 +172,29 @@ impl Compiler {
         Ok(())
     }
 
-    fn expression(&self, chunk: &mut Chunk, expr: &Expr) -> Result<(), CarlaeError> {
+    fn expression(&mut self, expr: &Expr) -> Result<(), CarlaeError> {
         match expr {
-            Expr::Literal { value, token } => self.literal(chunk, value, token),
-            Expr::Unary { operator, right } => self.unary(chunk, operator, right),
+            Expr::Literal { value, token } => self.literal(value, token),
+            Expr::Unary { operator, right } => self.unary(operator, right),
             Expr::Binary {
                 left,
                 operator,
                 right,
-            } => self.binary(chunk, left, operator, right),
+            } => self.binary(left, operator, right),
             Expr::Logical {
                 left,
                 operator,
                 right,
-            } => self.logical(chunk, left, operator, right),
-            Expr::Grouping(expr) => self.expression(chunk, expr),
-            Expr::Variable(token) => self.variable(chunk, token),
+            } => self.logical(left, operator, right),
+            Expr::Grouping(expr) => self.expression(expr),
+            Expr::Variable(token) => self.variable(token),
             e => Err(CarlaeError::Compile(format!("Unknown expression {e}"))),
         }
     }
 
-    fn unary(&self, chunk: &mut Chunk, operator: &Token, right: &Expr) -> Result<(), CarlaeError> {
-        self.expression(chunk, right)?;
+    fn unary(&mut self, operator: &Token, right: &Expr) -> Result<(), CarlaeError> {
+        self.expression(right)?;
+        let chunk = &mut self.function.chunk;
 
         match &operator.kind {
             TokenKind::Minus => chunk.add_op(OpCode::Negate, operator.line),
@@ -199,15 +210,10 @@ impl Compiler {
         Ok(())
     }
 
-    fn binary(
-        &self,
-        chunk: &mut Chunk,
-        left: &Expr,
-        operator: &Token,
-        right: &Expr,
-    ) -> Result<(), CarlaeError> {
-        self.expression(chunk, left)?;
-        self.expression(chunk, right)?;
+    fn binary(&mut self, left: &Expr, operator: &Token, right: &Expr) -> Result<(), CarlaeError> {
+        self.expression(left)?;
+        self.expression(right)?;
+        let chunk = &mut self.function.chunk;
 
         match &operator.kind {
             TokenKind::Plus => chunk.add_op(OpCode::Add, operator.line),
@@ -240,28 +246,25 @@ impl Compiler {
         Ok(())
     }
 
-    fn logical(
-        &self,
-        chunk: &mut Chunk,
-        left: &Expr,
-        operator: &Token,
-        right: &Expr,
-    ) -> Result<(), CarlaeError> {
-        self.expression(chunk, left)?;
+    fn logical(&mut self, left: &Expr, operator: &Token, right: &Expr) -> Result<(), CarlaeError> {
+        self.expression(left)?;
 
         match &operator.kind {
             TokenKind::And => {
-                let jump_idx = self.jump(chunk, OpCode::JumpIfFalse(chunk.code.len() + 2))?;
-                chunk.add_op(OpCode::Pop, operator.line);
-                let res = self.expression(chunk, right);
-                chunk.code[jump_idx] = OpCode::JumpIfFalse(chunk.code.len());
+                let jump_idx =
+                    self.jump(OpCode::JumpIfFalse(self.function.chunk.code.len() + 2))?;
+                self.function.chunk.add_op(OpCode::Pop, operator.line);
+                let res = self.expression(right);
+                self.function.chunk.code[jump_idx] =
+                    OpCode::JumpIfFalse(self.function.chunk.code.len());
                 res
             }
             TokenKind::Or => {
-                let jump_idx = self.jump(chunk, OpCode::JumpIfTrue(chunk.code.len() + 2))?;
-                chunk.add_op(OpCode::Pop, operator.line);
-                let res = self.expression(chunk, right);
-                chunk.code[jump_idx] = OpCode::JumpIfTrue(chunk.code.len());
+                let jump_idx = self.jump(OpCode::JumpIfTrue(self.function.chunk.code.len() + 2))?;
+                self.function.chunk.add_op(OpCode::Pop, operator.line);
+                let res = self.expression(right);
+                self.function.chunk.code[jump_idx] =
+                    OpCode::JumpIfTrue(self.function.chunk.code.len());
                 res
             }
             op => Err(CarlaeError::Compile(format!(
@@ -271,14 +274,11 @@ impl Compiler {
         }
     }
 
-    fn literal(
-        &self,
-        chunk: &mut Chunk,
-        val: &LiteralValue,
-        token: &Token,
-    ) -> Result<(), CarlaeError> {
+    fn literal(&mut self, val: &LiteralValue, token: &Token) -> Result<(), CarlaeError> {
+        let chunk = &mut self.function.chunk;
+
         match val {
-            LiteralValue::Number(n) => self.number(chunk, *n, token),
+            LiteralValue::Number(n) => self.number(*n, token),
             LiteralValue::Boolean(true) => {
                 chunk.add_op(OpCode::True, token.line);
                 Ok(())
@@ -291,7 +291,7 @@ impl Compiler {
                 chunk.add_op(OpCode::None, token.line);
                 Ok(())
             }
-            LiteralValue::String(s) => self.string(chunk, s, token),
+            LiteralValue::String(s) => self.string(s, token),
             v => Err(CarlaeError::Compile(format!(
                 "[Line {}]: Unknown literal value {v}",
                 token.line
@@ -299,19 +299,23 @@ impl Compiler {
         }
     }
 
-    fn number(&self, chunk: &mut Chunk, n: f64, token: &Token) -> Result<(), CarlaeError> {
+    fn number(&mut self, n: f64, token: &Token) -> Result<(), CarlaeError> {
+        let chunk = &mut self.function.chunk;
         let idx = chunk.add_constant(Value::Number(n));
         chunk.add_op(OpCode::Constant(idx), token.line);
         Ok(())
     }
 
-    fn string(&self, chunk: &mut Chunk, s: &str, token: &Token) -> Result<(), CarlaeError> {
+    fn string(&mut self, s: &str, token: &Token) -> Result<(), CarlaeError> {
+        let chunk = &mut self.function.chunk;
         let idx = chunk.add_constant(Value::String(Rc::new(s.to_string())));
         chunk.add_op(OpCode::Constant(idx), token.line);
         Ok(())
     }
 
-    fn variable(&self, chunk: &mut Chunk, token: &Token) -> Result<(), CarlaeError> {
+    fn variable(&mut self, token: &Token) -> Result<(), CarlaeError> {
+        let chunk = &mut self.function.chunk;
+
         // We want vm to favour retrieving var from stack if scope is local
         if (self.scope_depth >= 1)
             && let Some(idx) = self

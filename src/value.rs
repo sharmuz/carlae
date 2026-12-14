@@ -56,17 +56,22 @@ impl Value {
 
 #[derive(Clone, Debug)]
 pub struct CarlaeFunction {
-    chunk: Chunk,
-    name: String,
-    arity: usize,
+    pub chunk: Chunk,
+    pub name: String,
+    pub arity: usize,
 }
 
 impl CarlaeFunction {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             chunk: Chunk::new(),
             name: String::new(),
             arity: 0,
         }
     }
+}
+
+pub enum FunctionKind {
+    Function,
+    Script,
 }
