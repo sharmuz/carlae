@@ -3,41 +3,53 @@ use std::rc::Rc;
 
 use crate::chunk::{Chunk, OpCode};
 use crate::error::CarlaeError;
-use crate::value::{self, Value};
+use crate::value::{self, CarlaeFunction, Value};
 
-pub struct Vm<'a> {
-    chunk: &'a Chunk,
-    ip: usize,
+pub struct Vm {
+    frames: Vec<CallFrame>,
     stack: Vec<Value>,
     globals: HashMap<Rc<String>, Value>,
     debug_trace: bool,
 }
 
-impl<'a> Vm<'a> {
-    pub fn new(chunk: &'a Chunk, debug_trace: bool) -> Self {
-        Vm {
-            chunk,
+impl Vm {
+    pub fn new(function: CarlaeFunction, debug_trace: bool) -> Self {
+        let frame = CallFrame {
+            function: Rc::new(function),
             ip: 0,
+            slot: 0,
+        };
+        let frames = vec![frame];
+        Vm {
+            frames,
             stack: Vec::new(),
             globals: HashMap::new(),
             debug_trace,
         }
     }
 
-    fn read_op(&mut self) -> OpCode {
-        let op = self.chunk.code[self.ip];
-        self.ip += 1;
-        op
+    fn read_frame(&self) -> &CallFrame {
+        self.frames.last().expect("Call frame present")
     }
 
-    pub fn read_constant(&self, index: usize) -> &Value {
-        &self.chunk.constants[index]
+    fn mut_frame(&mut self) -> &mut CallFrame {
+        self.frames.last_mut().expect("Call frame present")
+    }
+
+    fn read_constant(&self, index: usize) -> &Value {
+        &self.read_frame().function.chunk.constants[index]
+    }
+
+    fn prev_line(&self) -> usize {
+        let frame = self.read_frame();
+        frame.function.chunk.lines[frame.ip - 1]
     }
 
     #[allow(clippy::never_loop)]
     pub fn run(&mut self) -> Result<(), CarlaeError> {
-        loop {
-            let instruction = self.read_op();
+        while !self.frames.is_empty() {
+            let frame = self.mut_frame();
+            let instruction = frame.read_op();
 
             if self.debug_trace {
                 self.stack_trace(&instruction);
@@ -58,7 +70,7 @@ impl<'a> Vm<'a> {
                     } else {
                         return Err(CarlaeError::Runtime(format!(
                             "[Line {}]: Missing operand for `-`",
-                            self.chunk.lines[self.ip - 1]
+                            self.prev_line()
                         )));
                     }
                 }
@@ -68,7 +80,7 @@ impl<'a> Vm<'a> {
                     } else {
                         return Err(CarlaeError::Runtime(format!(
                             "[Line {}]: Missing operand for `not`",
-                            self.chunk.lines[self.ip - 1]
+                            self.prev_line()
                         )));
                     }
                 }
@@ -93,7 +105,7 @@ impl<'a> Vm<'a> {
                 OpCode::GetLocal(i) => self.get_local(i)?,
                 OpCode::JumpIfFalse(i) => self.jump(i, false)?,
                 OpCode::JumpIfTrue(i) => self.jump(i, true)?,
-                OpCode::Jump(i) => self.ip = i,
+                OpCode::Jump(i) => self.mut_frame().ip = i,
                 OpCode::Pop => _ = self.stack.pop(),
                 OpCode::Return => return Ok(()),
                 op => return Err(CarlaeError::Runtime(format!("Unknown opcode: {op}"))),
@@ -121,7 +133,7 @@ impl<'a> Vm<'a> {
         } else {
             return Err(CarlaeError::Runtime(format!(
                 "[Line {}]: Missing right operand for binary operator",
-                self.chunk.lines[self.ip - 1]
+                self.prev_line()
             )));
         };
         let left = if let Some(val) = self.stack.pop() {
@@ -129,7 +141,7 @@ impl<'a> Vm<'a> {
         } else {
             return Err(CarlaeError::Runtime(format!(
                 "[Line {}]: Missing right operand for binary operator",
-                self.chunk.lines[self.ip - 1]
+                self.prev_line()
             )));
         };
 
@@ -143,7 +155,7 @@ impl<'a> Vm<'a> {
                 (x, y) => {
                     return Err(CarlaeError::Runtime(format!(
                         "[Line {}]: Invalid arguments to binary operator +: {x}, {y}",
-                        self.chunk.lines[self.ip - 1]
+                        self.prev_line()
                     )));
                 }
             },
@@ -155,7 +167,7 @@ impl<'a> Vm<'a> {
                 (x, y) => {
                     return Err(CarlaeError::Runtime(format!(
                         "[Line {}]: Invalid arguments to binary operator -: {x}, {y}",
-                        self.chunk.lines[self.ip - 1]
+                        self.prev_line()
                     )));
                 }
             },
@@ -170,14 +182,14 @@ impl<'a> Vm<'a> {
                     } else {
                         return Err(CarlaeError::Runtime(format!(
                             "[Line {}]: Can't multiply strings by fractional numbers",
-                            self.chunk.lines[self.ip - 1]
+                            self.prev_line()
                         )));
                     }
                 }
                 (x, y) => {
                     return Err(CarlaeError::Runtime(format!(
                         "[Line {}]: Invalid arguments to binary operator *: {x}, {y}",
-                        self.chunk.lines[self.ip - 1]
+                        self.prev_line()
                     )));
                 }
             },
@@ -190,7 +202,7 @@ impl<'a> Vm<'a> {
                     if y == 0.0 {
                         return Err(CarlaeError::Runtime(format!(
                             "[Line {}]: Cannot divide by zero",
-                            self.chunk.lines[self.ip - 1]
+                            self.prev_line()
                         )));
                     }
                     Value::Number(x.as_number()? / y)
@@ -198,7 +210,7 @@ impl<'a> Vm<'a> {
                 (x, y) => {
                     return Err(CarlaeError::Runtime(format!(
                         "[Line {}]: Invalid arguments to binary operator /: {x}, {y}",
-                        self.chunk.lines[self.ip - 1]
+                        self.prev_line()
                     )));
                 }
             },
@@ -212,7 +224,7 @@ impl<'a> Vm<'a> {
                 (Value::None, _) | (_, Value::None) => {
                     return Err(CarlaeError::Runtime(format!(
                         "[Line {}]: Invalid argument to binary operator >: None",
-                        self.chunk.lines[self.ip - 1]
+                        self.prev_line()
                     )));
                 }
                 (Value::String(s), Value::String(t)) => Value::Boolean(s > t),
@@ -222,7 +234,7 @@ impl<'a> Vm<'a> {
                 (Value::None, _) | (_, Value::None) => {
                     return Err(CarlaeError::Runtime(format!(
                         "[Line {}]: Invalid argument to binary operator <: None",
-                        self.chunk.lines[self.ip - 1]
+                        self.prev_line()
                     )));
                 }
                 (Value::String(s), Value::String(t)) => Value::Boolean(s < t),
@@ -231,7 +243,7 @@ impl<'a> Vm<'a> {
             op => {
                 return Err(CarlaeError::Runtime(format!(
                     "[Line {}]: Invalid binary operator {op}",
-                    self.chunk.lines[self.ip - 1]
+                    self.prev_line()
                 )));
             }
         };
@@ -265,7 +277,7 @@ impl<'a> Vm<'a> {
             _ => {
                 return Err(CarlaeError::Runtime(format!(
                     "[Line {}]: Invalid name for variable assignment",
-                    self.chunk.lines[self.ip - 1]
+                    self.prev_line()
                 )));
             }
         };
@@ -274,7 +286,7 @@ impl<'a> Vm<'a> {
         } else {
             return Err(CarlaeError::Runtime(format!(
                 "[Line {}]: Missing value for variable assignment",
-                self.chunk.lines[self.ip - 1]
+                self.prev_line()
             )));
         };
         self.globals.insert(name, value);
@@ -287,7 +299,7 @@ impl<'a> Vm<'a> {
             _ => {
                 return Err(CarlaeError::Runtime(format!(
                     "[Line {}]: Invalid name for variable assignment",
-                    self.chunk.lines[self.ip - 1]
+                    self.prev_line()
                 )));
             }
         };
@@ -296,7 +308,7 @@ impl<'a> Vm<'a> {
             None => {
                 return Err(CarlaeError::Runtime(format!(
                     "[Line {}]: Variable `{name}` does not exist",
-                    self.chunk.lines[self.ip - 1]
+                    self.prev_line()
                 )));
             }
         };
@@ -305,25 +317,27 @@ impl<'a> Vm<'a> {
 
     fn set_local(&mut self, index: usize) -> Result<(), CarlaeError> {
         if let Some(val) = self.stack.pop() {
-            self.stack[index] = val;
+            let slot = self.read_frame().slot;
+            self.stack[slot + index] = val;
             Ok(())
         } else {
             Err(CarlaeError::Runtime(format!(
                 "[Line {}]: Missing variable for variable assignment",
-                self.chunk.lines[self.ip - 1]
+                self.prev_line()
             )))
         }
     }
 
     // TODO: Handle local not present by trying global lookup
     fn get_local(&mut self, index: usize) -> Result<(), CarlaeError> {
-        if let Some(val) = self.stack.get(index) {
+        let slot = self.read_frame().slot;
+        if let Some(val) = self.stack.get(slot + index) {
             self.stack.push(val.clone());
             Ok(())
         } else {
             Err(CarlaeError::Runtime(format!(
                 "[Line {}]: Variable does not exist at stack index {index}",
-                self.chunk.lines[self.ip - 1]
+                self.prev_line()
             )))
         }
     }
@@ -334,8 +348,22 @@ impl<'a> Vm<'a> {
             .last()
             .expect("Value from if condition on top of stack");
         if ((r#if && val.is_truthy()) || (!r#if && val.is_falsey())) {
-            self.ip = to;
+            self.mut_frame().ip = to;
         }
         Ok(())
+    }
+}
+
+struct CallFrame {
+    function: Rc<CarlaeFunction>,
+    ip: usize,
+    slot: usize,
+}
+
+impl CallFrame {
+    fn read_op(&mut self) -> OpCode {
+        let op = self.function.chunk.code[self.ip];
+        self.ip += 1;
+        op
     }
 }

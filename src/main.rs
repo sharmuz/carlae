@@ -80,6 +80,6 @@ fn run(source: String) -> Result<(), CarlaeError> {
     let mut compiler = Compiler::new(FunctionKind::Script, true);
     compiler.compile(program)?;
 
-    let mut vm = Vm::new(&compiler.function.chunk, true);
+    let mut vm = Vm::new(compiler.function, true);
     vm.run()
 }
