@@ -42,7 +42,7 @@ impl Compiler {
         }
 
         let chunk = &mut self.function.chunk;
-        chunk.add_op(OpCode::Return, chunk.last_line());
+        chunk.add_op(OpCode::Return, chunk.final_line());
         if self.dump_code {
             println!("{chunk}")
         }
@@ -66,7 +66,7 @@ impl Compiler {
     fn if_stmt(&mut self, clause: &IfClause) -> Result<(), CarlaeError> {
         self.expression(&clause.cond)?;
         let jumpif_idx = self.jump(OpCode::JumpIfFalse(self.function.chunk.code.len() + 3))?;
-        let line = self.function.chunk.last_line();
+        let line = self.function.chunk.final_line();
         self.function.chunk.add_op(OpCode::Pop, line);
         for stmt in &clause.then {
             self.statement(stmt)?;
@@ -74,7 +74,7 @@ impl Compiler {
 
         let jump_idx = self.jump(OpCode::Jump(self.function.chunk.code.len() + 2))?;
         let chunk = &mut self.function.chunk;
-        chunk.add_op(OpCode::Pop, chunk.last_line());
+        chunk.add_op(OpCode::Pop, chunk.final_line());
         chunk.code[jumpif_idx] = OpCode::JumpIfFalse(chunk.code.len() - 1);
         if let Some(else_stmts) = &clause.r#else {
             for stmt in else_stmts {
@@ -90,23 +90,23 @@ impl Compiler {
         let cond_idx = self.function.chunk.code.len();
         self.expression(&clause.cond)?;
         let jumpif_idx = self.jump(OpCode::JumpIfFalse(self.function.chunk.code.len() + 2))?;
-        let line = self.function.chunk.last_line();
+        let line = self.function.chunk.final_line();
         self.function.chunk.add_op(OpCode::Pop, line);
 
         for stmt in &clause.body {
             self.statement(stmt)?;
         }
         let chunk = &mut self.function.chunk;
-        chunk.add_op(OpCode::Jump(cond_idx), chunk.last_line());
+        chunk.add_op(OpCode::Jump(cond_idx), chunk.final_line());
         chunk.code[jumpif_idx] = OpCode::JumpIfFalse(chunk.code.len());
-        chunk.add_op(OpCode::Pop, chunk.last_line());
+        chunk.add_op(OpCode::Pop, chunk.final_line());
 
         Ok(())
     }
 
     fn jump(&mut self, op: OpCode) -> Result<usize, CarlaeError> {
         let chunk = &mut self.function.chunk;
-        let line = chunk.last_line();
+        let line = chunk.final_line();
         let op = match op {
             OpCode::Jump(_) | OpCode::JumpIfFalse(_) | OpCode::JumpIfTrue(_) => op,
             _ => {
@@ -137,7 +137,7 @@ impl Compiler {
     fn expression_stmt(&mut self, expr: &Expr) -> Result<(), CarlaeError> {
         self.expression(expr)?;
         let chunk = &mut self.function.chunk;
-        chunk.add_op(OpCode::Pop, chunk.last_line());
+        chunk.add_op(OpCode::Pop, chunk.final_line());
         Ok(())
     }
 

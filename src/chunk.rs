@@ -28,7 +28,7 @@ impl Chunk {
         self.constants.len() - 1
     }
 
-    pub fn last_line(&self) -> usize {
+    pub fn final_line(&self) -> usize {
         *self.lines.last().unwrap_or(&0)
     }
 }
