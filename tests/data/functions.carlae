@@ -1,0 +1,4 @@
+def zoo():
+    print "ape", "bear", "cat"
+
+print(zoo)

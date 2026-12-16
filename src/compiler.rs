@@ -3,7 +3,7 @@ use std::rc::Rc;
 use crate::chunk::OpCode;
 use crate::error::CarlaeError;
 use crate::expr::{Expr, LiteralValue};
-use crate::stmt::{self, Assignment, IfClause, PrintConfig, PrintMode, Stmt, WhileClause};
+use crate::stmt::{self, Assignment, FuncDef, IfClause, PrintConfig, PrintMode, Stmt, WhileClause};
 use crate::token::{Token, TokenKind};
 use crate::value::{CarlaeFunction, FunctionKind, Value};
 
@@ -59,6 +59,7 @@ impl Compiler {
             Stmt::Variable(Assignment { name, initializer }) => {
                 self.assignment_stmt(name, initializer)
             }
+            Stmt::Function(f) => self.function_def(f),
             s => Err(CarlaeError::Compile(format!("Unknown statement {s}"))),
         }
     }
@@ -156,10 +157,12 @@ impl Compiler {
                 .rev()
                 .position(|l| (l.depth == self.scope_depth) && (l.name.lexeme == name.lexeme))
             {
+                // Re-assignment
                 let idx = self.locals.len() - (idx + 1);
                 self.locals[idx] = local;
                 idx
             } else {
+                // Initial assignment
                 self.locals.push(local);
                 self.locals.len() - 1
             };
@@ -169,6 +172,53 @@ impl Compiler {
             chunk.add_op(OpCode::SetGlobal(idx), name.line);
         }
 
+        Ok(())
+    }
+
+    fn function_def(&mut self, func_def: &FuncDef) -> Result<(), CarlaeError> {
+        // TODO: Handle local func via self.locals.push
+        let const_idx = self
+            .function
+            .chunk
+            .add_constant(Value::String(Rc::new(func_def.name.lexeme.to_owned())));
+
+        self.function_value(func_def)?;
+
+        // TODO: Handle local func via SetLocal
+        let chunk = &mut self.function.chunk;
+        chunk.add_op(OpCode::SetGlobal(const_idx), chunk.final_line());
+        Ok(())
+    }
+
+    fn function_value(&mut self, func_def: &FuncDef) -> Result<(), CarlaeError> {
+        // Create child compiler to compile func
+        let mut compiler = Compiler::new(FunctionKind::Function, false);
+        compiler.function.name = func_def.name.lexeme.to_owned();
+        compiler.scope_depth += self.scope_depth + 1;
+
+        for param in func_def.params.iter() {
+            compiler.function.arity += 1;
+            compiler.variable(param)?;
+        }
+
+        // TODO: handle return in body
+        for stmt in func_def.body.iter() {
+            compiler.statement(stmt)?;
+        }
+
+        let chunk = &mut compiler.function.chunk;
+        chunk.add_op(OpCode::None, chunk.final_line());
+        chunk.add_op(OpCode::Return, chunk.final_line());
+
+        // TODO: Handle local func by ???
+        // Emit constant into *parent* compiler's function
+        let fval_idx = self
+            .function
+            .chunk
+            .add_constant(Value::Function(Rc::new(compiler.function)));
+        self.function
+            .chunk
+            .add_op(OpCode::Constant(fval_idx), func_def.name.line);
         Ok(())
     }
 
