@@ -28,7 +28,7 @@ impl Compiler {
         };
 
         Compiler {
-            function: CarlaeFunction::new(),
+            function: CarlaeFunction::default(),
             kind,
             locals: vec![vm_reserved],
             scope_depth: 0,

@@ -54,21 +54,11 @@ impl Value {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct CarlaeFunction {
     pub chunk: Chunk,
     pub name: String,
     pub arity: usize,
-}
-
-impl CarlaeFunction {
-    pub fn new() -> Self {
-        Self {
-            chunk: Chunk::new(),
-            name: String::new(),
-            arity: 0,
-        }
-    }
 }
 
 pub enum FunctionKind {

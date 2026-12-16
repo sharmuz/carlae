@@ -2,7 +2,7 @@ use std::fmt::{self, write};
 
 use crate::value::Value;
 
-#[derive(Debug, Clone)]
+#[derive(Clone, Debug, Default)]
 pub struct Chunk {
     pub code: Vec<OpCode>,
     pub constants: Vec<Value>,
@@ -10,14 +10,6 @@ pub struct Chunk {
 }
 
 impl Chunk {
-    pub fn new() -> Self {
-        Chunk {
-            code: Vec::new(),
-            constants: Vec::new(),
-            lines: Vec::new(),
-        }
-    }
-
     pub fn add_op(&mut self, op: OpCode, line: usize) {
         self.code.push(op);
         self.lines.push(line)
