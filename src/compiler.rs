@@ -191,17 +191,19 @@ impl Compiler {
     }
 
     fn function_value(&mut self, func_def: &FuncDef) -> Result<(), CarlaeError> {
-        // Create child compiler to compile func
         let mut compiler = Compiler::new(FunctionKind::Function, false);
         compiler.function.name = func_def.name.lexeme.to_owned();
         compiler.scope_depth += self.scope_depth + 1;
 
         for param in func_def.params.iter() {
             compiler.function.arity += 1;
-            compiler.variable(param)?;
+            compiler.locals.push(Local {
+                name: param.to_owned(),
+                depth: compiler.scope_depth,
+            });
         }
 
-        // TODO: handle return in body
+        // TODO: Handle return in body
         for stmt in func_def.body.iter() {
             compiler.statement(stmt)?;
         }
@@ -210,8 +212,7 @@ impl Compiler {
         chunk.add_op(OpCode::None, chunk.final_line());
         chunk.add_op(OpCode::Return, chunk.final_line());
 
-        // TODO: Handle local func by ???
-        // Emit constant into *parent* compiler's function
+        // Emitting constant into *parent* compiler's function
         let fval_idx = self
             .function
             .chunk
