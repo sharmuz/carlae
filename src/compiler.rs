@@ -238,6 +238,11 @@ impl Compiler {
             } => self.logical(left, operator, right),
             Expr::Grouping(expr) => self.expression(expr),
             Expr::Variable(token) => self.variable(token),
+            Expr::Call {
+                callee,
+                args,
+                paren,
+            } => self.call(callee, args, paren),
             e => Err(CarlaeError::Compile(format!("Unknown expression {e}"))),
         }
     }
@@ -381,6 +386,17 @@ impl Compiler {
         // Otherwise fall back to global
         let idx = chunk.add_constant(Value::String(Rc::new(token.lexeme.to_owned())));
         chunk.add_op(OpCode::GetGlobal(idx), token.line);
+        Ok(())
+    }
+
+    fn call(&mut self, callee: &Expr, args: &[Expr], paren: &Token) -> Result<(), CarlaeError> {
+        self.expression(callee)?;
+        for arg in args.iter() {
+            self.expression(arg)?;
+        }
+        self.function
+            .chunk
+            .add_op(OpCode::Call(args.len()), paren.line);
         Ok(())
     }
 }

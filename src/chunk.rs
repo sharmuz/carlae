@@ -70,6 +70,7 @@ pub enum OpCode {
     Jump(usize),
     JumpIfFalse(usize),
     JumpIfTrue(usize),
+    Call(usize),
 }
 
 impl fmt::Display for OpCode {
@@ -99,6 +100,7 @@ impl fmt::Display for OpCode {
             Self::Jump(i) => write!(f, "OP_JUMP    {i}"),
             Self::JumpIfFalse(i) => write!(f, "OP_JUMP_IF_FALSE    {i}"),
             Self::JumpIfTrue(i) => write!(f, "OP_JUMP_IF_TRUE    {i}"),
+            Self::Call(i) => write!(f, "OP_CALL    {i}"),
         }
     }
 }
