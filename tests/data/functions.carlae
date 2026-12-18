@@ -1,4 +1,10 @@
-def zoo():
-    print "ape", "bear", "cat"
+def zoo(choice):
+    if choice == 1:
+        print "ape", "bear"
+    else:
+        print "cat"
 
-print(zoo)
+    # return 0
+
+
+zoo(1)

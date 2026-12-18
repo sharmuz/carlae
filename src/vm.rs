@@ -19,9 +19,8 @@ impl Vm {
             ip: 0,
             slot: 0,
         };
-        let frames = vec![frame];
         Vm {
-            frames,
+            frames: vec![frame],
             stack: Vec::new(),
             globals: HashMap::new(),
             debug_trace,
@@ -45,7 +44,6 @@ impl Vm {
         frame.function.chunk.lines[frame.ip - 1]
     }
 
-    #[allow(clippy::never_loop)]
     pub fn run(&mut self) -> Result<(), CarlaeError> {
         while !self.frames.is_empty() {
             let frame = self.mut_frame();
@@ -106,6 +104,7 @@ impl Vm {
                 OpCode::JumpIfFalse(i) => self.jump(i, false)?,
                 OpCode::JumpIfTrue(i) => self.jump(i, true)?,
                 OpCode::Jump(i) => self.mut_frame().ip = i,
+                OpCode::Call(n) => self.call(n)?,
                 OpCode::Pop => _ = self.stack.pop(),
                 OpCode::Return => return Ok(()),
                 op => return Err(CarlaeError::Runtime(format!("Unknown opcode: {op}"))),
@@ -350,6 +349,40 @@ impl Vm {
         if ((r#if && val.is_truthy()) || (!r#if && val.is_falsey())) {
             self.mut_frame().ip = to;
         }
+        Ok(())
+    }
+
+    fn call(&mut self, n_args: usize) -> Result<(), CarlaeError> {
+        let callee_idx = self.stack.len() - n_args - 1;
+        let callee = self
+            .stack
+            .get(callee_idx)
+            .expect("Callee on stack for funciton call");
+        let func = match callee {
+            Value::Function(f) => f,
+            x => {
+                return Err(CarlaeError::Evaluation(format!(
+                    "[Line {}]: `{x}` is not callable",
+                    self.prev_line()
+                )));
+            }
+        };
+
+        if n_args != func.arity {
+            return Err(CarlaeError::Runtime(format!(
+                "[Line {}]: Function {} expects {} args but received {n_args}",
+                self.prev_line(),
+                func.name,
+                func.arity
+            )));
+        };
+
+        let frame = CallFrame {
+            function: func.clone(),
+            ip: 0,
+            slot: callee_idx,
+        };
+        self.frames.push(frame);
         Ok(())
     }
 }
